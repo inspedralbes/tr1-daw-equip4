@@ -12,6 +12,7 @@ export function Personatge(escena, posicioHoritzontal, posicioVertical, textura)
     );
     this.sprite.setScale(3);
     this.tecles = escena.input.keyboard.createCursorKeys();
+    this.teclaEnter = escena.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.teclesWASD = escena.input.keyboard.addKeys({
         amunt: Phaser.Input.Keyboard.KeyCodes.W,
         avall: Phaser.Input.Keyboard.KeyCodes.S,
