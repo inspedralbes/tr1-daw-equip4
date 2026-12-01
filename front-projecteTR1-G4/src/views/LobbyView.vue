@@ -21,6 +21,8 @@ function mostrarMissatge(accio) {
                 <cmpUsuarisConnectats />
             </div>
         </div>
+
+        <VideoCall />
     </main>
 </template>
 

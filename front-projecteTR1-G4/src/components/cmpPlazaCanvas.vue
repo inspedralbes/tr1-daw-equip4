@@ -312,5 +312,15 @@ onBeforeUnmount(function destruirJoc() {
 </script>
 
 <template>
-    <div ref="contenidorJoc"></div>
+    <div style="position: relative; display: inline-block;">
+        <div ref="contenidorJoc"></div>
+
+        <div v-if="mostrarCrearSala" class="modal-fons">
+            <div class="modal">
+                <h2>Crear sala</h2>
+                <p>¿Quieres crear una nueva sala?</p>
+                <button @click="mostrarCrearSala = false">Cerrar</button>
+            </div>
+        </div>
+    </div>
 </template>
