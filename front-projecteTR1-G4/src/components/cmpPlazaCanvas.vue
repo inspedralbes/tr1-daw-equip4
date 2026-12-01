@@ -7,6 +7,39 @@ import { socket } from "@/services/socket";
 const contenidorJoc = ref(null);
 const emit = defineEmits(["accio"]);
 let jocPhaser = null;
+const propietats = defineProps({
+    tipusMapa: {
+        type: String,
+        default: "lobby"
+    }
+});
+
+const configuracionsMapes = {
+    lobby: {
+        nomTileset: "sala",
+        rutaTileset: "/assets/maps/lobby/tileset_sala.png",
+        rutaMapa: "/assets/maps/lobby/sala.json",
+        capes: ["Suelo", "Unirse_sala", "Crear_sala", "Paredes"],
+        capaColisions: "Paredes",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: false
+    },
+    sala: {
+        nomTileset: "escuela",
+        rutaTileset: "/assets/maps/SalaInstitut/tileset_escuela.png",
+        rutaMapa: "/assets/maps/SalaInstitut/escuela.json",
+        capes: ["Fondo"],
+        capaColisions: "Colisiones",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: true
+    }
+};
+
+const configuracioMapa = configuracionsMapes[propietats.tipusMapa];
+
+if (!configuracioMapa) {
+    throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
+}
 
 // Avatar del registre -> textura de Phaser
 const texturesAvatar = {
@@ -94,20 +127,47 @@ onMounted(function muntarJoc() {
                 this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.image("tilesetSala", "/assets/maps/tileset_sala.png");
-                this.load.tilemapTiledJSON("mapaSala", "/assets/maps/sala.json");
+                this.load.image("tilesetSala", configuracioMapa.rutaTileset);
+                this.load.tilemapTiledJSON("mapaSala", configuracioMapa.rutaMapa);
             },
 
             create: function crearEscena() {
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
-                const tilesetSala = mapaSala.addTilesetImage("sala", "tilesetSala");
+                const tilesetSala = mapaSala.addTilesetImage(
+                    configuracioMapa.nomTileset,
+                    "tilesetSala"
+                );
 
-                mapaSala.createLayer("Suelo", tilesetSala, 0, 0);
-                mapaSala.createLayer("Unirse_sala", tilesetSala, 0, 0);
-                mapaSala.createLayer("Crear_sala", tilesetSala, 0, 0);
-                const capaParedes = mapaSala.createLayer("Paredes", tilesetSala, 0, 0);
-                capaParedes.setCollisionByExclusion([-1]);
-                this.capaParedes = capaParedes;
+                configuracioMapa.capes.forEach(function (nomCapa) {
+                    const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
+
+                    if (nomCapa === configuracioMapa.capaColisions) {
+                        capaMapa.setCollisionByExclusion([-1]);
+                        this.capaParedes = capaMapa;
+                    }
+                }, this);
+
+                if (configuracioMapa.colisionsPerObjectes) {
+                    const grupColisions = this.physics.add.staticGroup();
+                    const objectesColisio = mapaSala
+                        .getObjectLayer(configuracioMapa.capaColisions)
+                        .objects;
+                    const escena = this;
+
+                    objectesColisio.forEach(function (objecte) {
+                        const obstacle = escena.add.rectangle(
+                            objecte.x + objecte.width / 2,
+                            objecte.y + objecte.height / 2,
+                            objecte.width,
+                            objecte.height
+                        );
+
+                        obstacle.setVisible(false);
+                        grupColisions.add(obstacle);
+                    });
+
+                    this.capaParedes = grupColisions;
+                }
 
                 const zoomMapa = Math.min(
                     this.scale.width / mapaSala.widthInPixels,
@@ -124,7 +184,9 @@ onMounted(function muntarJoc() {
                 this.etiquetes = {};
                 this.estavaEnMoviment = false;
 
-                const objectes = mapaSala.getObjectLayer("Interacciones").objects;
+                const objectes = mapaSala
+                    .getObjectLayer(configuracioMapa.capaInteraccions)
+                    .objects;
                 const escena = this;
 
                 objectes.forEach(function (objecte) {

@@ -1,6 +1,7 @@
 import LoginView from '@/views/LoginView.vue'
 import LobbyView from '@/views/LobbyView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
+import SalaView from '@/views/SalaView.vue'
 
 
 const router = createRouter({
@@ -16,6 +17,11 @@ const router = createRouter({
       name: 'lobby',
       component: LobbyView,
     },
+    {
+      path: '/sala',
+      name: 'sala',
+      component: SalaView,
+    }
   ],
 })
 
