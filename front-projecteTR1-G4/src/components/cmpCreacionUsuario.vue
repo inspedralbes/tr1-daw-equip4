@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { socket } from '@/services/socket';
 import Swal from 'sweetalert2';
 import { useDispositivosStore } from '@/stores/dispositivosStore';
+import { generarClaves } from '@/services/cryptoChat';
 
 
 const router = useRouter();
@@ -79,11 +80,11 @@ function desactivar_ActivarMicro() {
 async function enviarRegistro() {
 
     if (nombre.value.trim() === '' || rol.value === '' || avatar.value === '') {
-        alert('Completa el nom, el rol i selecciona un avatar.');
+        alertaError('Completa el nom, el rol i selecciona un avatar.');
         return;
     }
     if (rol.value === 'Profesor' && codiProfe.value.trim() === '') {
-        alert('Introdueix el codi de professor.');
+        alertaError('Introdueix el codi de professor.');
         return;
     }
 
@@ -92,6 +93,10 @@ async function enviarRegistro() {
         socket.connect();
         await new Promise(resolve => socket.once('connect', resolve));
     }
+
+    // Generar las claves RSA del usuario
+    const claves = generarClaves();
+    console.log('Claves generadas. Clave pública:', claves.clavePublica);
 
     // Enviar registro
     socket.emit('registrar-usuari', {
