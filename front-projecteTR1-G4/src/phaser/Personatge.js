@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 
 // Crea el personatge, les animacions direccionals i els controls de cursor.
-export function Personatge(escena, posicioHoritzontal, posicioVertical, textura) {
+export function Personatge(escena, posicioHoritzontal, posicioVertical, textura, escala) {
     this.escena = escena;
     this.textura = textura;
     this.sprite = escena.physics.add.sprite(
@@ -10,10 +10,11 @@ export function Personatge(escena, posicioHoritzontal, posicioVertical, textura)
         textura,
         0
     );
-    this.sprite.setScale(3);
+    this.sprite.setScale(escala);
     this.sprite.body.setSize(16, 12);
     this.sprite.body.setOffset(24, 46);
     this.tecles = escena.input.keyboard.createCursorKeys();
+    this.teclaEnter = escena.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     this.teclesWASD = escena.input.keyboard.addKeys({
         amunt: Phaser.Input.Keyboard.KeyCodes.W,
         avall: Phaser.Input.Keyboard.KeyCodes.S,

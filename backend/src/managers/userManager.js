@@ -30,6 +30,11 @@ export function registrarUsuario(datos, id) {
         return { correcto: false, mensaje: 'Nombre ya registrado' };
     }
 
+    //Comprobar si tiene clave publica
+   if (!datos.clavePublica || !datos.clavePublica.includes('BEGIN PUBLIC KEY')) {
+        return { correcto: false, mensaje: 'Clave pública no válida' };
+    }
+
     // Colores para diferenciar a los usuarios
     const colores = ['#ff6b6b', '#4dabf7', '#51cf66', '#fcc419', '#cc5de8', '#ff922b'];
     
@@ -43,7 +48,8 @@ export function registrarUsuario(datos, id) {
         x: 200,
         y: 150,
         direccio: 'avall',
-        enMoviment: false
+        enMoviment: false,
+        clavePublica: datos.clavePublica
     };
 
     usuarios.push(usuario);

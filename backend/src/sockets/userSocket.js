@@ -11,6 +11,11 @@ export function configurarSockets(io) {
 
         console.log('Usuario conectado:', socket.id);
 
+        // Enviar lista de usuarios conectados
+        socket.on('obtenir-usuaris', () => {
+            socket.emit('llista-usuaris', obtenerUsuarios());
+        });
+
         // Registrar usuario
         socket.on('registrar-usuari', (datos) => {
 

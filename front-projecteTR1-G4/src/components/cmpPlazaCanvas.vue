@@ -7,6 +7,41 @@ import { socket } from "@/services/socket";
 const contenidorJoc = ref(null);
 const emit = defineEmits(["accio"]);
 let jocPhaser = null;
+const propietats = defineProps({
+    tipusMapa: {
+        type: String,
+        default: "lobby"
+    }
+});
+
+const configuracionsMapes = {
+    lobby: {
+        nomTileset: "sala",
+        rutaTileset: "/assets/maps/lobby/tileset_sala.png",
+        rutaMapa: "/assets/maps/lobby/sala.json",
+        capes: ["Suelo", "Unirse_sala", "Crear_sala", "Paredes"],
+        capaColisions: "Paredes",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: false,
+        escalaPersonatge: 3
+    },
+    sala: {
+        nomTileset: "escuela",
+        rutaTileset: "/assets/maps/SalaInstitut/tileset_escuela.png",
+        rutaMapa: "/assets/maps/SalaInstitut/escuela.json",
+        capes: ["Fondo"],
+        capaColisions: "Colisiones",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: true,
+        escalaPersonatge: 1.5
+    }
+};
+
+const configuracioMapa = configuracionsMapes[propietats.tipusMapa];
+
+if (!configuracioMapa) {
+    throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
+}
 
 // Avatar del registre -> textura de Phaser
 const texturesAvatar = {
@@ -23,12 +58,35 @@ function actualitzarJugadors(escena, usuaris) {
 
         if (usuari.id === socket.id) {
             if (!escena.personatge) {
-                escena.personatge = new Personatge(escena, usuari.x, usuari.y, textura);
+                const posicioInicial = escena.posicioInicial || usuari;
+
+                escena.personatge = new Personatge(
+                    escena,
+                    posicioInicial.x,
+                    posicioInicial.y,
+                    textura,
+                    escena.escalaPersonatge
+                );
                 escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
-                escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
+                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
+                    nombre: usuari.nombre,
+                    color: usuari.color,
+                    x: posicioInicial.x,
+                    y: posicioInicial.y
+                });
+
+                if (escena.posicioInicial) {
+                    escena.cameras.main.startFollow(escena.personatge.sprite, true);
+                }
             }
         } else if (!escena.altresJugadors[usuari.id]) {
-            escena.altresJugadors[usuari.id] = new Personatge(escena, usuari.x, usuari.y, textura);
+            escena.altresJugadors[usuari.id] = new Personatge(
+                escena,
+                usuari.x,
+                usuari.y,
+                textura,
+                escena.escalaPersonatge
+            );
             escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
         }
     });
@@ -48,7 +106,14 @@ function moureAltreJugador(escena, usuari) {
     const jugador = escena.altresJugadors[usuari.id];
     if (!jugador) return;
 
-    jugador.sprite.setPosition(usuari.x, usuari.y);
+    
+    escena.tweens.killTweensOf(jugador.sprite);
+    escena.tweens.add({
+        targets: jugador.sprite,
+        x: usuari.x,
+        y: usuari.y,
+        duration: 50
+    });
 
     if (usuari.enMoviment) {
         jugador.sprite.anims.play(jugador.textura + "-caminar-" + usuari.direccio, true);
@@ -77,7 +142,7 @@ onMounted(function muntarJoc() {
     jocPhaser = new Phaser.Game({
         type: Phaser.AUTO,
         width: 800,
-        height: 600,
+        height: 455,
         pixelArt: true,
         parent: contenidorJoc.value,
         physics: {
@@ -94,26 +159,53 @@ onMounted(function muntarJoc() {
                 this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.image("tilesetSala", "/assets/maps/tileset_sala.png");
-                this.load.tilemapTiledJSON("mapaSala", "/assets/maps/sala.json");
+                this.load.image("tilesetSala", configuracioMapa.rutaTileset);
+                this.load.tilemapTiledJSON("mapaSala", configuracioMapa.rutaMapa);
             },
 
             create: function crearEscena() {
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
-                const tilesetSala = mapaSala.addTilesetImage("sala", "tilesetSala");
+                const tilesetSala = mapaSala.addTilesetImage(
+                    configuracioMapa.nomTileset,
+                    "tilesetSala"
+                );
 
-                mapaSala.createLayer("Suelo", tilesetSala, 0, 0);
-                mapaSala.createLayer("Unirse_sala", tilesetSala, 0, 0);
-                mapaSala.createLayer("Crear_sala", tilesetSala, 0, 0);
-                const capaParedes = mapaSala.createLayer("Paredes", tilesetSala, 0, 0);
-                capaParedes.setCollisionByExclusion([-1]);
-                this.capaParedes = capaParedes;
+                configuracioMapa.capes.forEach(function (nomCapa) {
+                    const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
+
+                    if (nomCapa === configuracioMapa.capaColisions) {
+                        capaMapa.setCollisionByExclusion([-1]);
+                        this.capaParedes = capaMapa;
+                    }
+                }, this);
+
+                if (configuracioMapa.colisionsPerObjectes) {
+                    const grupColisions = this.physics.add.staticGroup();
+                    const objectesColisio = mapaSala
+                        .getObjectLayer(configuracioMapa.capaColisions)
+                        .objects;
+                    const escena = this;
+
+                    objectesColisio.forEach(function (objecte) {
+                        const obstacle = escena.add.rectangle(
+                            objecte.x + objecte.width / 2,
+                            objecte.y + objecte.height / 2,
+                            objecte.width,
+                            objecte.height
+                        );
+
+                        obstacle.setVisible(false);
+                        grupColisions.add(obstacle);
+                    });
+
+                    this.capaParedes = grupColisions;
+                }
 
                 const zoomMapa = Math.min(
                     this.scale.width / mapaSala.widthInPixels,
                     this.scale.height / mapaSala.heightInPixels
-                );
-
+                ) * (propietats.tipusMapa === "sala" ? 2 : 1);
+                this.escalaPersonatge = configuracioMapa.escalaPersonatge;
                 this.cameras.main.setZoom(zoomMapa);
                 this.cameras.main.centerOn(
                     mapaSala.widthInPixels / 2,
@@ -123,9 +215,33 @@ onMounted(function muntarJoc() {
                 this.altresJugadors = {};
                 this.etiquetes = {};
                 this.estavaEnMoviment = false;
+                this.ultimEnviament = 0;
 
-                const objectes = mapaSala.getObjectLayer("Interacciones").objects;
+                const objectes = mapaSala
+                    .getObjectLayer(configuracioMapa.capaInteraccions)
+                    .objects;
                 const escena = this;
+
+                if (propietats.tipusMapa === "sala") {
+                    const puntSpawn = objectes.find(function (objecte) {
+                        return objecte.name === "Spawn";
+                    });
+
+                    if (!puntSpawn) {
+                        throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
+                    }
+
+                    this.posicioInicial = {
+                        x: puntSpawn.x,
+                        y: puntSpawn.y
+                    };
+                    this.cameras.main.setBounds(
+                        0,
+                        0,
+                        mapaSala.widthInPixels,
+                        mapaSala.heightInPixels
+                    );
+                }
 
                 objectes.forEach(function (objecte) {
                     if (objecte.name !== "crear_sala" && objecte.name !== "unirse_sala") return;
@@ -149,7 +265,7 @@ onMounted(function muntarJoc() {
                 socket.emit("demanar-usuaris");
             },
             // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
-            update: function actualitzarEscena() {
+            update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
 
                 this.personatge.actualitzar();
@@ -164,13 +280,18 @@ onMounted(function muntarJoc() {
                 const sprite = this.personatge.sprite;
                 const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                if (enMoviment || this.estavaEnMoviment) {
+                                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
+                const hanPassat50ms = time - this.ultimEnviament >= 50;
+                const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
+
+                if ((enMoviment && hanPassat50ms) || mAcaboDeParar) {
                     socket.emit("moure", {
                         x: sprite.x,
                         y: sprite.y,
                         direccio: this.personatge.direccioActual,
                         enMoviment: enMoviment
                     });
+                    this.ultimEnviament = time;
                 }
 
                 this.estavaEnMoviment = enMoviment;
@@ -191,5 +312,15 @@ onBeforeUnmount(function destruirJoc() {
 </script>
 
 <template>
-    <div ref="contenidorJoc"></div>
+    <div style="position: relative; display: inline-block;">
+        <div ref="contenidorJoc"></div>
+
+        <div v-if="mostrarCrearSala" class="modal-fons">
+            <div class="modal">
+                <h2>Crear sala</h2>
+                <p>¿Quieres crear una nueva sala?</p>
+                <button @click="mostrarCrearSala = false">Cerrar</button>
+            </div>
+        </div>
+    </div>
 </template>
