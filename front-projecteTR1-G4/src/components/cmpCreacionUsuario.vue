@@ -105,7 +105,7 @@ async function enviarRegistro() {
     socket.once('resultado-registre', (resultado) => {
 
         if (resultado.correcto) {
-            router.push('/lobby');
+            router.push('/sala');
         } else {
             alertaError(resultado.mensaje);
         }
