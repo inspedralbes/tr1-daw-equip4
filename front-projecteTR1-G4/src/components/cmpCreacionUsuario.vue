@@ -5,10 +5,12 @@ import { socket } from '@/services/socket';
 import Swal from 'sweetalert2';
 import { useDispositivosStore } from '@/stores/dispositivosStore';
 import { generarClaves } from '@/services/cryptoChat';
+import { useClavesStore } from '@/stores/clavesStore';          
 
 
 const router = useRouter();
 const dispositivos = useDispositivosStore();
+const clavesStore = useClavesStore();  
 
 let nombre = ref('');
 let rol = ref('');
@@ -43,6 +45,9 @@ watch(rol, () => {
     avatar.value = '';
     codiProfe.value = '';
 });
+
+// Empezamos a generar las claves en cuanto se abre la pantalla
+const promesaClaves = generarClaves();
 
 // --------------- FUNCIONS --------------
 
@@ -93,23 +98,26 @@ async function enviarRegistro() {
         socket.connect();
         await new Promise(resolve => socket.once('connect', resolve));
     }
-
-    // Generar las claves RSA del usuario
-    const claves = generarClaves();
-    console.log('Claves generadas. Clave pública:', claves.clavePublica);
+    
+    // Recogemos las claves (si aún no están, esperamos lo que falte)
+    const claves = await promesaClaves;
+    console.log('Claves listas. Clave pública:', claves.clavePublica);
 
     // Enviar registro
     socket.emit('registrar-usuari', {
         nombre: nombre.value,
         rol: rol.value,
         avatar: avatar.value,
-        codi: codiProfe.value
+        codi: codiProfe.value,
+        clavePublica: claves.clavePublica
+
     });
 
     // Esperar respuesta
     socket.once('resultado-registre', (resultado) => {
 
         if (resultado.correcto) {
+            clavesStore.guardarClaves(claves);
             router.push('/lobby');
         } else {
             alertaError(resultado.mensaje);

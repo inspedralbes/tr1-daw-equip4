@@ -2,16 +2,20 @@ import JSEncrypt from 'jsencrypt';
 import CryptoJS from 'crypto-js';
 
 
-// GENERAR CLAVES RSA
+// GENERAR CLAVES RSA 
 export function generarClaves() {
-    const rsa = new JSEncrypt({ default_key_size: 2048 });
+    return new Promise((resolve) => {
 
-    rsa.getKey(); 
+        const rsa = new JSEncrypt({ default_key_size: 2048 });
 
-    return {
-        clavePublica: rsa.getPublicKey(),
-        clavePrivada: rsa.getPrivateKey()
-    };
+        rsa.getKey(() => {
+            resolve({
+                clavePublica: rsa.getPublicKey(),
+                clavePrivada: rsa.getPrivateKey()
+            });
+        });
+
+    });
 }
 
 
