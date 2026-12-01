@@ -22,7 +22,8 @@ const configuracionsMapes = {
         capes: ["Suelo", "Unirse_sala", "Crear_sala", "Paredes"],
         capaColisions: "Paredes",
         capaInteraccions: "Interacciones",
-        colisionsPerObjectes: false
+        colisionsPerObjectes: false,
+        escalaPersonatge: 3
     },
     sala: {
         nomTileset: "escuela",
@@ -31,7 +32,8 @@ const configuracionsMapes = {
         capes: ["Fondo"],
         capaColisions: "Colisiones",
         capaInteraccions: "Interacciones",
-        colisionsPerObjectes: true
+        colisionsPerObjectes: true,
+        escalaPersonatge: 1.5
     }
 };
 
@@ -56,12 +58,35 @@ function actualitzarJugadors(escena, usuaris) {
 
         if (usuari.id === socket.id) {
             if (!escena.personatge) {
-                escena.personatge = new Personatge(escena, usuari.x, usuari.y, textura);
+                const posicioInicial = escena.posicioInicial || usuari;
+
+                escena.personatge = new Personatge(
+                    escena,
+                    posicioInicial.x,
+                    posicioInicial.y,
+                    textura,
+                    escena.escalaPersonatge
+                );
                 escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
-                escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
+                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
+                    nombre: usuari.nombre,
+                    color: usuari.color,
+                    x: posicioInicial.x,
+                    y: posicioInicial.y
+                });
+
+                if (escena.posicioInicial) {
+                    escena.cameras.main.startFollow(escena.personatge.sprite, true);
+                }
             }
         } else if (!escena.altresJugadors[usuari.id]) {
-            escena.altresJugadors[usuari.id] = new Personatge(escena, usuari.x, usuari.y, textura);
+            escena.altresJugadors[usuari.id] = new Personatge(
+                escena,
+                usuari.x,
+                usuari.y,
+                textura,
+                escena.escalaPersonatge
+            );
             escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
         }
     });
@@ -180,7 +205,7 @@ onMounted(function muntarJoc() {
                     this.scale.width / mapaSala.widthInPixels,
                     this.scale.height / mapaSala.heightInPixels
                 ) * (propietats.tipusMapa === "sala" ? 2 : 1);
-
+                this.escalaPersonatge = configuracioMapa.escalaPersonatge;
                 this.cameras.main.setZoom(zoomMapa);
                 this.cameras.main.centerOn(
                     mapaSala.widthInPixels / 2,
@@ -196,6 +221,27 @@ onMounted(function muntarJoc() {
                     .getObjectLayer(configuracioMapa.capaInteraccions)
                     .objects;
                 const escena = this;
+
+                if (propietats.tipusMapa === "sala") {
+                    const puntSpawn = objectes.find(function (objecte) {
+                        return objecte.name === "Spawn";
+                    });
+
+                    if (!puntSpawn) {
+                        throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
+                    }
+
+                    this.posicioInicial = {
+                        x: puntSpawn.x,
+                        y: puntSpawn.y
+                    };
+                    this.cameras.main.setBounds(
+                        0,
+                        0,
+                        mapaSala.widthInPixels,
+                        mapaSala.heightInPixels
+                    );
+                }
 
                 objectes.forEach(function (objecte) {
                     if (objecte.name !== "crear_sala" && objecte.name !== "unirse_sala") return;
