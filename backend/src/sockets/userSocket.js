@@ -1,7 +1,8 @@
 import {
     registrarUsuario,
     eliminarUsuario,
-    obtenerUsuarios
+    obtenerUsuarios,
+    moureUsuario
 } from '../managers/userManager.js';
 
 export function configurarSockets(io) {
@@ -18,6 +19,17 @@ export function configurarSockets(io) {
         // Registrar usuario
         socket.on('registrar-usuari', (datos) => {
 
+            const CODI_PROFE = process.env.CODI_PROFE || 'pedralbes2026';
+
+            // Si es profesor, comprobar el código
+            if (datos.rol === 'Profesor' && datos.codi !== CODI_PROFE) {
+                socket.emit('resultado-registre', {
+                    correcto: false,
+                    mensaje: 'Codi de professor incorrecte'
+                });
+                return;
+            }
+
             const resultado = registrarUsuario(datos, socket.id);
             console.log(resultado);
 
@@ -29,6 +41,19 @@ export function configurarSockets(io) {
                 io.emit('llista-usuaris', obtenerUsuarios());
             }
 
+        });
+
+        // El lobby pide la lista cuando se carga
+        socket.on('demanar-usuaris', () => {
+            socket.emit('llista-usuaris', obtenerUsuarios());
+        });
+
+        // Un usuario se ha movido: se avisa al resto
+        socket.on('moure', (dades) => {
+            const usuario = moureUsuario(socket.id, dades);
+            if (usuario) {
+                socket.broadcast.emit('usuari-mogut', usuario);
+            }
         });
 
         // Desconectar usuario

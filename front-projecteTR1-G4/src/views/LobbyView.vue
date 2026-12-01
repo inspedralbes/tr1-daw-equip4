@@ -1,7 +1,11 @@
 <script setup>
 import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
-import VideoCall from '@/components/VideoCall.vue';
+import cmpVideotrucada from '@/components/cmpVideotrucada.vue';
+
+function mostrarMissatge(accio) {
+    alert(accio === 'crear_sala' ? 'Crear sala' : 'Unir-se a una sala');
+}
 </script>
 
 <template>
@@ -9,7 +13,8 @@ import VideoCall from '@/components/VideoCall.vue';
         <h1>Pixel Plaza</h1>
 
         <div class="contingut">
-            <cmpPlazaCanvas />
+            <cmpVideotrucada />
+            <cmpPlazaCanvas @accio="mostrarMissatge" />
             <cmpChatGeneral />
         </div>
 

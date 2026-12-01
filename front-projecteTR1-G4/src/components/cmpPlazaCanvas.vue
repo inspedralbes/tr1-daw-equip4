@@ -2,16 +2,147 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import Phaser from "phaser";
 import { Personatge } from "../phaser/Personatge.js";
+import { socket } from "@/services/socket";
 
 const contenidorJoc = ref(null);
-const mostrarCrearSala = ref(false);
+const emit = defineEmits(["accio"]);
 let jocPhaser = null;
+const propietats = defineProps({
+    tipusMapa: {
+        type: String,
+        default: "lobby"
+    }
+});
+
+const configuracionsMapes = {
+    lobby: {
+        nomTileset: "sala",
+        rutaTileset: "/assets/maps/lobby/tileset_sala.png",
+        rutaMapa: "/assets/maps/lobby/sala.json",
+        capes: ["Suelo", "Unirse_sala", "Crear_sala", "Paredes"],
+        capaColisions: "Paredes",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: false,
+        escalaPersonatge: 3
+    },
+    sala: {
+        nomTileset: "escuela",
+        rutaTileset: "/assets/maps/SalaInstitut/tileset_escuela.png",
+        rutaMapa: "/assets/maps/SalaInstitut/escuela.json",
+        capes: ["Fondo"],
+        capaColisions: "Colisiones",
+        capaInteraccions: "Interacciones",
+        colisionsPerObjectes: true,
+        escalaPersonatge: 1.5
+    }
+};
+
+const configuracioMapa = configuracionsMapes[propietats.tipusMapa];
+
+if (!configuracioMapa) {
+    throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
+}
+
+// Avatar del registre -> textura de Phaser
+const texturesAvatar = {
+    noi_pell_clara: "chicoClaro",
+    noi_pell_fosca: "chicoOscuro",
+    noia_pell_clara: "chicaClara",
+    noia_pell_fosca: "chicaOscura"
+};
+
+// Crea el meu personatge i el dels altres, i esborra els que han marxat
+function actualitzarJugadors(escena, usuaris) {
+    usuaris.forEach(function (usuari) {
+        const textura = texturesAvatar[usuari.avatar];
+
+        if (usuari.id === socket.id) {
+            if (!escena.personatge) {
+                const posicioInicial = escena.posicioInicial || usuari;
+
+                escena.personatge = new Personatge(
+                    escena,
+                    posicioInicial.x,
+                    posicioInicial.y,
+                    textura,
+                    escena.escalaPersonatge
+                );
+                escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
+                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
+                    nombre: usuari.nombre,
+                    color: usuari.color,
+                    x: posicioInicial.x,
+                    y: posicioInicial.y
+                });
+
+                if (escena.posicioInicial) {
+                    escena.cameras.main.startFollow(escena.personatge.sprite, true);
+                }
+            }
+        } else if (!escena.altresJugadors[usuari.id]) {
+            escena.altresJugadors[usuari.id] = new Personatge(
+                escena,
+                usuari.x,
+                usuari.y,
+                textura,
+                escena.escalaPersonatge
+            );
+            escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
+        }
+    });
+
+    Object.keys(escena.altresJugadors).forEach(function (id) {
+        if (!usuaris.some(u => u.id === id)) {
+            escena.altresJugadors[id].sprite.destroy();
+            escena.etiquetes[id].destroy();
+            delete escena.altresJugadors[id];
+            delete escena.etiquetes[id];
+        }
+    });
+}
+
+// Mou un altre jugador i posa la seva animació
+function moureAltreJugador(escena, usuari) {
+    const jugador = escena.altresJugadors[usuari.id];
+    if (!jugador) return;
+
+    
+    escena.tweens.killTweensOf(jugador.sprite);
+    escena.tweens.add({
+        targets: jugador.sprite,
+        x: usuari.x,
+        y: usuari.y,
+        duration: 50
+    });
+
+    if (usuari.enMoviment) {
+        jugador.sprite.anims.play(jugador.textura + "-caminar-" + usuari.direccio, true);
+    } else {
+        jugador.sprite.anims.stop();
+        jugador.sprite.setFrame(jugador.fotogramesAturats[usuari.direccio]);
+    }
+}
+
+// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari
+function crearEtiqueta(escena, usuari) {
+    return escena.add.text(usuari.x, usuari.y, usuari.nombre, {
+        fontSize: "40px",
+        color: usuari.color,
+        backgroundColor: "#333333",
+        padding: { x: 12, y: 4 }
+    }).setOrigin(0.5);
+}
+
+// Posa el nom a sobre del cap
+function colocarEtiqueta(etiqueta, sprite) {
+    etiqueta.setPosition(sprite.x, sprite.y - sprite.displayHeight / 2 - 10);
+}
 
 onMounted(function muntarJoc() {
     jocPhaser = new Phaser.Game({
         type: Phaser.AUTO,
         width: 800,
-        height: 600,
+        height: 455,
         pixelArt: true,
         parent: contenidorJoc.value,
         physics: {
@@ -24,218 +155,155 @@ onMounted(function muntarJoc() {
         },
         scene: {
             preload: function carregarRecursos() {
-                this.load.spritesheet(
-                    "chicoClaro",
-                    "/assets/sprites/chico_claro.png",
-                    { frameWidth: 64, frameHeight: 64 }
-                );
-                this.load.spritesheet(
-                    "chicoOscuro",
-                    "/assets/sprites/chico_oscuro.png",
-                    { frameWidth: 64, frameHeight: 64 }
-                );
-                this.load.spritesheet(
-                    "chicaClara",
-                    "/assets/sprites/chica_clara.png",
-                    { frameWidth: 64, frameHeight: 64 }
-                );
-                this.load.spritesheet(
-                    "chicaOscura",
-                    "/assets/sprites/chica_oscura.png",
-                    { frameWidth: 64, frameHeight: 64 }
-                );
-
-                this.load.image("tilesetSala", "/assets/maps/tileset_sala.png");
-                this.load.tilemapTiledJSON("mapaSala", "/assets/maps/sala.json");
+                this.load.spritesheet("chicoClaro", "/assets/sprites/chico_claro.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.image("tilesetSala", configuracioMapa.rutaTileset);
+                this.load.tilemapTiledJSON("mapaSala", configuracioMapa.rutaMapa);
             },
 
             create: function crearEscena() {
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
-                const tilesetSala = mapaSala.addTilesetImage("sala", "tilesetSala");
-
-                mapaSala.createLayer("Suelo", tilesetSala, 0, 0);
-                const capaUnirse = mapaSala.createLayer("Unirse_sala", tilesetSala, 0, 0);
-                const capaCrear = mapaSala.createLayer("Crear_sala", tilesetSala, 0, 0);
-                mapaSala.createLayer("Paredes", tilesetSala, 0, 0);
-
-                const objetos = mapaSala.getObjectLayer("Interacciones").objects;
-
-                this.zonaCrearSala = objetos.find(
-                    objeto => objeto.name === "crear_sala"
+                const tilesetSala = mapaSala.addTilesetImage(
+                    configuracioMapa.nomTileset,
+                    "tilesetSala"
                 );
 
-                this.zonaUnirseSala = objetos.find(
-                    objeto => objeto.name === "unirse_sala"
-                );
+                configuracioMapa.capes.forEach(function (nomCapa) {
+                    const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
+
+                    if (nomCapa === configuracioMapa.capaColisions) {
+                        capaMapa.setCollisionByExclusion([-1]);
+                        this.capaParedes = capaMapa;
+                    }
+                }, this);
+
+                if (configuracioMapa.colisionsPerObjectes) {
+                    const grupColisions = this.physics.add.staticGroup();
+                    const objectesColisio = mapaSala
+                        .getObjectLayer(configuracioMapa.capaColisions)
+                        .objects;
+                    const escena = this;
+
+                    objectesColisio.forEach(function (objecte) {
+                        const obstacle = escena.add.rectangle(
+                            objecte.x + objecte.width / 2,
+                            objecte.y + objecte.height / 2,
+                            objecte.width,
+                            objecte.height
+                        );
+
+                        obstacle.setVisible(false);
+                        grupColisions.add(obstacle);
+                    });
+
+                    this.capaParedes = grupColisions;
+                }
 
                 const zoomMapa = Math.min(
                     this.scale.width / mapaSala.widthInPixels,
                     this.scale.height / mapaSala.heightInPixels
-                );
-
+                ) * (propietats.tipusMapa === "sala" ? 2 : 1);
+                this.escalaPersonatge = configuracioMapa.escalaPersonatge;
                 this.cameras.main.setZoom(zoomMapa);
                 this.cameras.main.centerOn(
                     mapaSala.widthInPixels / 2,
                     mapaSala.heightInPixels / 2
                 );
+                this.personatge = null;
+                this.altresJugadors = {};
+                this.etiquetes = {};
+                this.estavaEnMoviment = false;
+                this.ultimEnviament = 0;
 
-                this.personatge = new Personatge(this, 200, 150, "chicoClaro");
-                this.personatge.sprite.setDepth(10);
+                const objectes = mapaSala
+                    .getObjectLayer(configuracioMapa.capaInteraccions)
+                    .objects;
+                const escena = this;
 
-                // Configuración visual de las zonas.
-                this.zones = [
-                    {
-                        objeto: this.zonaCrearSala,
-                        color: 0xb45cff,
-                        colorTexto: "#d9a8ff",
-                        titulo: "CREAR SALA",
-                        capa: capaCrear,
-                        indicador: null,
-                        tweenCapa: null,
-                        tweenIndicador: null,
-                        tweenSalida: null,
-                        dentro: false
-                    },
-                    {
-                        objeto: this.zonaUnirseSala,
-                        color: 0x35baff,
-                        colorTexto: "#8cdeff",
-                        titulo: "UNIRSE A SALA",
-                        capa: capaUnirse,
-                        indicador: null,
-                        tweenCapa: null,
-                        tweenIndicador: null,
-                        tweenSalida: null,
-                        dentro: false
+                if (propietats.tipusMapa === "sala") {
+                    const puntSpawn = objectes.find(function (objecte) {
+                        return objecte.name === "Spawn";
+                    });
+
+                    if (!puntSpawn) {
+                        throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
                     }
-                ];
 
-                this.zones.forEach(zona => {
-                    const objeto = zona.objeto;
-                    const centroX = objeto.x + objeto.width / 2;
-                    const centroY = objeto.y + objeto.height / 2;
+                    this.posicioInicial = {
+                        x: puntSpawn.x,
+                        y: puntSpawn.y
+                    };
+                    this.cameras.main.setBounds(
+                        0,
+                        0,
+                        mapaSala.widthInPixels,
+                        mapaSala.heightInPixels
+                    );
+                }
 
-                    // Indicador flotante.
-                    zona.indicador = this.add.text(
-                        centroX,
-                        objeto.y - 35,
-                        "▲  " + zona.titulo + "  ▲\nPULSA ENTER",
-                        {
-                            fontFamily: "Arial",
-                            fontSize: "20px",
-                            fontStyle: "bold",
-                            color: "#ffffff",
-                            align: "center",
-                            backgroundColor: "#171329",
-                            padding: {
-                                x: 14,
-                                y: 10
-                            },
-                            stroke: zona.colorTexto,
-                            strokeThickness: 2
-                        }
+                objectes.forEach(function (objecte) {
+                    if (objecte.name !== "crear_sala" && objecte.name !== "unirse_sala") return;
+
+                    const zona = escena.add.zone(
+                        objecte.x + objecte.width / 2,
+                        objecte.y + objecte.height / 2,
+                        objecte.width,
+                        objecte.height
                     );
 
-                    zona.indicador.setOrigin(0.5);
-                    zona.indicador.setDepth(20);
-                    zona.indicador.setAlpha(0);
+                    zona.setInteractive();
+                    zona.on("pointerdown", function () {
+                        emit("accio", objecte.name);
+                    });
                 });
-            },
 
-            update: function actualitzarEscena() {
-                // Conservamos el movimiento original.
+                // Llista de jugadors i moviment dels altres
+                socket.on("llista-usuaris", (usuaris) => actualitzarJugadors(this, usuaris));
+                socket.on("usuari-mogut", (usuari) => moureAltreJugador(this, usuari));
+                socket.emit("demanar-usuaris");
+            },
+            // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
+            update: function actualitzarEscena(time) {
+                if (!this.personatge) return;
+
                 this.personatge.actualitzar();
 
-                const personaje = this.personatge.sprite;
-
-                this.zones.forEach(zona => {
-                    const objeto = zona.objeto;
-
-                    const dentro =
-                        personaje.x >= objeto.x &&
-                        personaje.x <= objeto.x + objeto.width &&
-                        personaje.y >= objeto.y &&
-                        personaje.y <= objeto.y + objeto.height;
-
-                    // Entra en la zona.
-                    if (dentro && !zona.dentro) {
-                        zona.dentro = true;
-
-                        if (zona.tweenSalida) {
-                            zona.tweenSalida.stop();
-                            zona.tweenSalida = null;
-                        }
-
-                        // El botón crece un poco desde el centro de su zona.
-                        const escala = 1.06;
-                        if (zona.tweenCapa) zona.tweenCapa.stop();
-                        zona.tweenCapa = this.tweens.add({
-                            targets: zona.capa,
-                            scaleX: escala,
-                            scaleY: escala,
-                            x: (objeto.x + objeto.width / 2) * (1 - escala),
-                            y: (objeto.y + objeto.height / 2) * (1 - escala),
-                            duration: 150,
-                            ease: "Back.easeOut"
-                        });
-
-                        zona.tweenIndicador = this.tweens.add({
-                            targets: zona.indicador,
-                            alpha: 1,
-                            y: zona.objeto.y - 55,
-                            duration: 500,
-                            ease: "Back.easeOut"
-                        });
-                    }
-
-                    // Sale de la zona.
-                    if (!dentro && zona.dentro) {
-                        zona.dentro = false;
-
-                        if (zona.tweenCapa) zona.tweenCapa.stop();
-                        zona.tweenCapa = this.tweens.add({
-                            targets: zona.capa,
-                            scaleX: 1,
-                            scaleY: 1,
-                            x: 0,
-                            y: 0,
-                            duration: 200
-                        });
-
-                        if (zona.tweenIndicador) {
-                            zona.tweenIndicador.stop();
-                            zona.tweenIndicador = null;
-                        }
-
-                        zona.tweenSalida = this.tweens.add({
-                            targets: zona.indicador,
-                            alpha: 0,
-                            duration: 350
-                        });
-                    }
+                // Noms a sobre del cap
+                colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
+                Object.keys(this.altresJugadors).forEach((id) => {
+                    colocarEtiqueta(this.etiquetes[id], this.altresJugadors[id].sprite);
                 });
 
-                // Abrir el formulario al pulsar ENTER en Crear sala.
-                const zona = this.zonaCrearSala;
+                // Envio la posició mentre em moc, i un cop més quan m'aturo
+                const sprite = this.personatge.sprite;
+                const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                const dentroCrearSala =
-                    personaje.x >= zona.x &&
-                    personaje.x <= zona.x + zona.width &&
-                    personaje.y >= zona.y &&
-                    personaje.y <= zona.y + zona.height;
+                                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
+                const hanPassat50ms = time - this.ultimEnviament >= 50;
+                const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
 
-                if (
-                    dentroCrearSala &&
-                    Phaser.Input.Keyboard.JustDown(this.personatge.teclaEnter)
-                ) {
-                    mostrarCrearSala.value = true;
+                if ((enMoviment && hanPassat50ms) || mAcaboDeParar) {
+                    socket.emit("moure", {
+                        x: sprite.x,
+                        y: sprite.y,
+                        direccio: this.personatge.direccioActual,
+                        enMoviment: enMoviment
+                    });
+                    this.ultimEnviament = time;
                 }
+
+                this.estavaEnMoviment = enMoviment;
             }
         }
     });
 });
 
 onBeforeUnmount(function destruirJoc() {
+    socket.off("llista-usuaris");
+    socket.off("usuari-mogut");
+
     if (jocPhaser !== null) {
         jocPhaser.destroy(true);
         jocPhaser = null;
@@ -256,51 +324,3 @@ onBeforeUnmount(function destruirJoc() {
         </div>
     </div>
 </template>
-
-<style scoped>
-.modal-fons {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: rgba(0, 0, 0, 0.6);
-    z-index: 10;
-}
-
-.modal {
-    background: #eee2d7;
-    color: #3b2b2c;
-    border: 4px solid #322c46;
-    padding: 24px 36px;
-    text-align: center;
-    font-family: "Courier New", monospace;
-}
-
-.modal h2 {
-    margin: 0 0 12px;
-    font-size: 22px;
-    text-transform: uppercase;
-}
-
-.modal p {
-    margin: 0 0 20px;
-}
-
-.modal button {
-    background: #8256ce;
-    color: #ffffff;
-    border: 3px solid #322c46;
-    padding: 8px 24px;
-    font-family: inherit;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.modal button:hover {
-    background: #9266dc;
-}
-</style>

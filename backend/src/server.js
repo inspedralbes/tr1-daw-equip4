@@ -4,13 +4,16 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import { configurarSockets } from './sockets/userSocket.js';
 import { configurarChat } from './sockets/chatSocket.js';
-import { configurarWebRTC } from './sockets/webrtcSocket.js';
+import { configurarTrucada } from './sockets/trucadaSocket.js';
+
+const origen = process.env.CLIENT_URL || 'http://localhost:5173';
+
+
 // Crear servidor Express
 const app = express();
 
-// Permitir peticiones desde Vue
 app.use(cors({
-    origin: 'http://localhost:5173'
+    origin: origen
 }));
 
 app.use(express.json());
@@ -21,14 +24,15 @@ const servidor = createServer(app);
 // Crear servidor Socket.IO
 const io = new Server(servidor, {
     cors: {
-        origin: 'http://localhost:5173',
+        origin: origen,
         methods: ['GET', 'POST']
     }
 });
 
 configurarSockets(io);
 configurarChat(io);
-configurarWebRTC(io);
+configurarTrucada(io);
+
 // Comprobar que el backend funciona
 app.get('/health', (req, res) => {
     res.json({
@@ -49,6 +53,6 @@ io.on('connection', (socket) => {
 // Iniciar servidor
 const PORT = process.env.PORT || 3000;
 
-servidor.listen(PORT, () => {
-    console.log(`Backend Pixel Plaza funcionando en http://localhost:${PORT}`);
+servidor.listen(PORT, '0.0.0.0', () => {
+    console.log(`Backend Pixel Plaza funcionando en el puerto ${PORT}`);
 });
