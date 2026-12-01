@@ -110,7 +110,7 @@ onMounted(function muntarJoc() {
     jocPhaser = new Phaser.Game({
         type: Phaser.AUTO,
         width: 800,
-        height: 600,
+        height: 455,
         pixelArt: true,
         parent: contenidorJoc.value,
         physics: {
@@ -172,7 +172,7 @@ onMounted(function muntarJoc() {
                 const zoomMapa = Math.min(
                     this.scale.width / mapaSala.widthInPixels,
                     this.scale.height / mapaSala.heightInPixels
-                );
+                ) * (propietats.tipusMapa === "sala" ? 2 : 1);
 
                 this.cameras.main.setZoom(zoomMapa);
                 this.cameras.main.centerOn(
