@@ -54,8 +54,8 @@ onMounted(function muntarJoc() {
                 const tilesetSala = mapaSala.addTilesetImage("sala", "tilesetSala");
 
                 mapaSala.createLayer("Suelo", tilesetSala, 0, 0);
-                mapaSala.createLayer("Unirse_sala", tilesetSala, 0, 0);
-                mapaSala.createLayer("Crear_sala", tilesetSala, 0, 0);
+                const capaUnirse = mapaSala.createLayer("Unirse_sala", tilesetSala, 0, 0);
+                const capaCrear = mapaSala.createLayer("Crear_sala", tilesetSala, 0, 0);
                 mapaSala.createLayer("Paredes", tilesetSala, 0, 0);
 
                 const objetos = mapaSala.getObjectLayer("Interacciones").objects;
@@ -89,11 +89,11 @@ onMounted(function muntarJoc() {
                         color: 0xb45cff,
                         colorTexto: "#d9a8ff",
                         titulo: "CREAR SALA",
-                        luz: null,
-                        borde: null,
+                        capa: capaCrear,
                         indicador: null,
-                        tweenLuz: null,
+                        tweenCapa: null,
                         tweenIndicador: null,
+                        tweenSalida: null,
                         dentro: false
                     },
                     {
@@ -101,11 +101,11 @@ onMounted(function muntarJoc() {
                         color: 0x35baff,
                         colorTexto: "#8cdeff",
                         titulo: "UNIRSE A SALA",
-                        luz: null,
-                        borde: null,
+                        capa: capaUnirse,
                         indicador: null,
-                        tweenLuz: null,
+                        tweenCapa: null,
                         tweenIndicador: null,
+                        tweenSalida: null,
                         dentro: false
                     }
                 ];
@@ -114,30 +114,6 @@ onMounted(function muntarJoc() {
                     const objeto = zona.objeto;
                     const centroX = objeto.x + objeto.width / 2;
                     const centroY = objeto.y + objeto.height / 2;
-
-                    // Luz de fondo.
-                    zona.luz = this.add.rectangle(
-                        centroX,
-                        centroY,
-                        objeto.width,
-                        objeto.height,
-                        zona.color,
-    1
-                    );
-
-                    zona.luz.setAlpha(0);
-                    zona.luz.setDepth(4);
-
-                    // Borde luminoso.
-                    zona.borde = this.add.rectangle(
-                        centroX,
-                        centroY,
-                        objeto.width - 8,
-                        objeto.height - 8
-                    );
-
-                    zona.borde.setStrokeStyle(5, zona.color, 0);
-                    zona.borde.setDepth(5);
 
                     // Indicador flotante.
                     zona.indicador = this.add.text(
@@ -185,13 +161,22 @@ onMounted(function muntarJoc() {
                     if (dentro && !zona.dentro) {
                         zona.dentro = true;
 
-                        zona.tweenLuz = this.tweens.add({
-                            targets: zona.luz,
-                            alpha: 0.22,
-                            duration: 700,
-                            yoyo: true,
-                            repeat: -1,
-                            ease: "Sine.easeInOut"
+                        if (zona.tweenSalida) {
+                            zona.tweenSalida.stop();
+                            zona.tweenSalida = null;
+                        }
+
+                        // El botón crece un poco desde el centro de su zona.
+                        const escala = 1.06;
+                        if (zona.tweenCapa) zona.tweenCapa.stop();
+                        zona.tweenCapa = this.tweens.add({
+                            targets: zona.capa,
+                            scaleX: escala,
+                            scaleY: escala,
+                            x: (objeto.x + objeto.width / 2) * (1 - escala),
+                            y: (objeto.y + objeto.height / 2) * (1 - escala),
+                            duration: 150,
+                            ease: "Back.easeOut"
                         });
 
                         zona.tweenIndicador = this.tweens.add({
@@ -201,31 +186,32 @@ onMounted(function muntarJoc() {
                             duration: 500,
                             ease: "Back.easeOut"
                         });
-
-                        zona.borde.setStrokeStyle(5, zona.color, 1);
                     }
 
                     // Sale de la zona.
                     if (!dentro && zona.dentro) {
                         zona.dentro = false;
 
-                        if (zona.tweenLuz) {
-                            zona.tweenLuz.stop();
-                            zona.tweenLuz = null;
-                        }
+                        if (zona.tweenCapa) zona.tweenCapa.stop();
+                        zona.tweenCapa = this.tweens.add({
+                            targets: zona.capa,
+                            scaleX: 1,
+                            scaleY: 1,
+                            x: 0,
+                            y: 0,
+                            duration: 200
+                        });
 
                         if (zona.tweenIndicador) {
                             zona.tweenIndicador.stop();
                             zona.tweenIndicador = null;
                         }
 
-                        this.tweens.add({
-                            targets: [zona.luz, zona.indicador],
+                        zona.tweenSalida = this.tweens.add({
+                            targets: zona.indicador,
                             alpha: 0,
                             duration: 350
                         });
-
-                        zona.borde.setStrokeStyle(5, zona.color, 0);
                     }
                 });
 
@@ -261,48 +247,60 @@ onBeforeUnmount(function destruirJoc() {
     <div style="position: relative; display: inline-block;">
         <div ref="contenidorJoc"></div>
 
-        <div
-            v-if="mostrarCrearSala"
-            style="
-                position: absolute;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                background: rgba(0, 0, 0, 0.65);
-                z-index: 10;
-            "
-        >
-            <div style="
-                background: #171329;
-                color: white;
-                padding: 35px;
-                border-radius: 15px;
-                text-align: center;
-                border: 2px solid #b45cff;
-                box-shadow: 0 0 25px #b45cff;
-            ">
+        <div v-if="mostrarCrearSala" class="modal-fons">
+            <div class="modal">
                 <h2>Crear sala</h2>
                 <p>¿Quieres crear una nueva sala?</p>
-
-                <button
-                    @click="mostrarCrearSala = false"
-                    style="
-                        padding: 10px 25px;
-                        border: none;
-                        border-radius: 8px;
-                        background: #b45cff;
-                        color: white;
-                        font-weight: bold;
-                        cursor: pointer;
-                    "
-                >
-                    Cerrar
-                </button>
+                <button @click="mostrarCrearSala = false">Cerrar</button>
             </div>
         </div>
     </div>
 </template>
+
+<style scoped>
+.modal-fons {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 10;
+}
+
+.modal {
+    background: #eee2d7;
+    color: #3b2b2c;
+    border: 4px solid #322c46;
+    padding: 24px 36px;
+    text-align: center;
+    font-family: "Courier New", monospace;
+}
+
+.modal h2 {
+    margin: 0 0 12px;
+    font-size: 22px;
+    text-transform: uppercase;
+}
+
+.modal p {
+    margin: 0 0 20px;
+}
+
+.modal button {
+    background: #8256ce;
+    color: #ffffff;
+    border: 3px solid #322c46;
+    padding: 8px 24px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.modal button:hover {
+    background: #9266dc;
+}
+</style>
