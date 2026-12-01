@@ -81,7 +81,14 @@ function moureAltreJugador(escena, usuari) {
     const jugador = escena.altresJugadors[usuari.id];
     if (!jugador) return;
 
-    jugador.sprite.setPosition(usuari.x, usuari.y);
+    
+    escena.tweens.killTweensOf(jugador.sprite);
+    escena.tweens.add({
+        targets: jugador.sprite,
+        x: usuari.x,
+        y: usuari.y,
+        duration: 50
+    });
 
     if (usuari.enMoviment) {
         jugador.sprite.anims.play(jugador.textura + "-caminar-" + usuari.direccio, true);
@@ -183,6 +190,7 @@ onMounted(function muntarJoc() {
                 this.altresJugadors = {};
                 this.etiquetes = {};
                 this.estavaEnMoviment = false;
+                this.ultimEnviament = 0;
 
                 const objectes = mapaSala
                     .getObjectLayer(configuracioMapa.capaInteraccions)
@@ -211,7 +219,7 @@ onMounted(function muntarJoc() {
                 socket.emit("demanar-usuaris");
             },
             // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
-            update: function actualitzarEscena() {
+            update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
 
                 this.personatge.actualitzar();
@@ -226,13 +234,18 @@ onMounted(function muntarJoc() {
                 const sprite = this.personatge.sprite;
                 const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                if (enMoviment || this.estavaEnMoviment) {
+                                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
+                const hanPassat50ms = time - this.ultimEnviament >= 50;
+                const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
+
+                if ((enMoviment && hanPassat50ms) || mAcaboDeParar) {
                     socket.emit("moure", {
                         x: sprite.x,
                         y: sprite.y,
                         direccio: this.personatge.direccioActual,
                         enMoviment: enMoviment
                     });
+                    this.ultimEnviament = time;
                 }
 
                 this.estavaEnMoviment = enMoviment;
