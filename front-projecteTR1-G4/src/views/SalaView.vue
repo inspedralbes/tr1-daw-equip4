@@ -1,18 +1,81 @@
 <script setup>
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import Swal from 'sweetalert2';
+import { socket } from '@/services/socket';
 import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import CmpVideotrucada from '@/components/cmpVideotrucada.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 
+const route = useRoute();
+const router = useRouter();
+
+const nomSala = route.query.nom || 'Sala';
+let aula = ref(null);
+let esCreador = ref(false);   // si sóc qui ha creat la reunió
+
+const nomsAules = {
+    Aula_1: 'Aula 1',
+    Aula_2: 'Aula 2',
+    Profesores: 'Sala de professors',
+    Descanso: 'Zona de descans'
+};
+
+// El canvas avisa quan entro o surto d'una aula
+function canviAula(nova) {
+    aula.value = nova;
+
+    if (nova) {
+        socket.emit('entrar-aula', { aula: nova });
+    } else {
+        socket.emit('sortir-aula');
+    }
+}
+
+function tornarAlLobby() {
+    socket.emit('sortir-sala');
+    router.push('/lobby');
+}
+
+// Només el creador de la reunió veu aquest botó
+function tancarReunio() {
+    socket.emit('tancar-reunio');
+    router.push('/lobby');
+}
+
+function onInfoSala(info) {
+    esCreador.value = info.esCreador;
+}
+
+// La reunió s'ha tancat (l'ha tancada el creador o s'ha quedat buida)
+function onSalaTancada(sala) {
+    Swal.fire('Reunió tancada', `S'ha tancat "${sala.nombre}".`, 'info');
+    router.push('/lobby');
+}
+
+onMounted(() => {
+    socket.on('sala-tancada', onSalaTancada);
+    socket.on('info-sala', onInfoSala);
+    socket.emit('demanar-info-sala');
+});
+
+onBeforeUnmount(() => {
+    socket.off('sala-tancada', onSalaTancada);
+    socket.off('info-sala', onInfoSala);
+});
 </script>
 
 <template>
     <main>
-        <h1>Sala principal</h1>
+        <h1>{{ nomSala }}</h1>
+        <p>Ets a: <strong>{{ aula ? nomsAules[aula] : 'Passadís' }}</strong></p>
+        <button @click="tornarAlLobby">Tornar al lobby</button>
+        <button v-if="esCreador" class="tancar" @click="tancarReunio">Tancar reunió per a tothom</button>
 
         <div class="contingut">
             <CmpVideotrucada />
-            <cmpPlazaCanvas tipus-mapa="sala"/>
+            <cmpPlazaCanvas tipus-mapa="sala" @canvi-aula="canviAula" />
             <cmpChatGeneral />
             <cmpUsuarisConnectats />
         </div>
@@ -20,6 +83,12 @@ import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 </template>
 
 <style scoped>
+.tancar {
+    margin-left: 10px;
+    background: #e05555;
+    color: white;
+}
+
 .contingut {
     display: flex;
     gap: 20px;

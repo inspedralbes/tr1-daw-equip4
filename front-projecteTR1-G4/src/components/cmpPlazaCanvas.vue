@@ -3,9 +3,11 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import Phaser from "phaser";
 import { Personatge } from "../phaser/Personatge.js";
 import { socket } from "@/services/socket";
+import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
-const emit = defineEmits(["accio"]);
+const emit = defineEmits(["accio", "canvi-aula"]);
+let aulaAnterior = null;
 let jocPhaser = null;
 
 const propietats = defineProps({
@@ -20,7 +22,8 @@ const configuracionsMapes = {
         nomTileset: "sala",
         rutaTileset: "/assets/maps/lobby/tileset_sala.png",
         rutaMapa: "/assets/maps/lobby/sala.json",
-        capes: ["Suelo", "Unirse_sala", "Crear_sala", "Paredes"],
+        // "Crear_sala" amagada: ara les sales són fixes (per tornar-la a mostrar, afegir-la aquí)
+        capes: ["Suelo", "Unirse_sala", "Paredes"],
         capaColisions: "Paredes",
         capaInteraccions: "Interacciones",
         colisionsPerObjectes: false,
@@ -49,11 +52,19 @@ const texturesAvatar = {
     noi_pell_clara: "chicoClaro",
     noi_pell_fosca: "chicoOscuro",
     noia_pell_clara: "chicaClara",
-    noia_pell_fosca: "chicaOscura"
+    noia_pell_fosca: "chicaOscura",
+    profe_barba: "profeBarba",
+    profe_polo_blau: "profePoloBlau",
+    profe_cabell_gris: "profeCabellGris"
 };
 
 // Crea el meu personatge i el dels altres, i esborra els que han marxat
 function actualitzarJugadors(escena, usuaris) {
+    // Només els que són al mateix lloc que jo (lobby = sala null)
+    const jo = usuaris.find(u => u.id === socket.id);
+    const salaMeva = jo ? jo.sala : null;
+    usuaris = usuaris.filter(u => u.sala === salaMeva);
+
     usuaris.forEach(function (usuari) {
         const textura = texturesAvatar[usuari.avatar];
 
@@ -80,6 +91,14 @@ function actualitzarJugadors(escena, usuaris) {
 
                 if (escena.posicioInicial) {
                     escena.cameras.main.startFollow(escena.personatge.sprite, true);
+
+                    // Aviso de mi posición inicial para que los demás me vean en la entrada
+                    socket.emit("moure", {
+                        x: posicioInicial.x,
+                        y: posicioInicial.y,
+                        direccio: "avall",
+                        enMoviment: false
+                    });
                 }
             }
         } else if (!escena.altresJugadors[usuari.id]) {
@@ -136,6 +155,23 @@ function crearEtiqueta(escena, usuari) {
     }).setOrigin(0.5);
 }
 
+// Mira a quina aula és el personatge i avisa quan canvia
+function comprovarAula(escena) {
+    const peus = escena.personatge.sprite.body.center;
+
+    const zona = escena.zonesAula.find(function (objecte) {
+        return peus.x >= objecte.x && peus.x <= objecte.x + objecte.width &&
+               peus.y >= objecte.y && peus.y <= objecte.y + objecte.height;
+    });
+
+    const aula = zona ? zona.name : null;
+
+    if (aula !== aulaAnterior) {
+        aulaAnterior = aula;
+        emit("canvi-aula", aula);
+    }
+}
+
 // Posa el nom a sobre del cap
 function colocarEtiqueta(etiqueta, sprite) {
     etiqueta.setPosition(sprite.x, sprite.y - sprite.displayHeight / 2 - 10);
@@ -162,6 +198,9 @@ onMounted(function muntarJoc() {
                 this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("profeBarba", "/assets/sprites/profe_barba.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("profePoloBlau", "/assets/sprites/profe_polo_blau.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("profeCabellGris", "/assets/sprites/profe_cabell_gris.png", { frameWidth: 64, frameHeight: 64 });
                 this.load.image("tilesetSala", configuracioMapa.rutaTileset);
                 this.load.tilemapTiledJSON("mapaSala", configuracioMapa.rutaMapa);
             },
@@ -244,6 +283,11 @@ onMounted(function muntarJoc() {
                         throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
                     }
 
+                    // Zones de les aules (objectes "trigger" del mapa)
+                    this.zonesAula = objectes.filter(function (objecte) {
+                        return objecte.type === "trigger";
+                    });
+
                     this.posicioInicial = {
                         x: puntSpawn.x,
                         y: puntSpawn.y
@@ -258,7 +302,8 @@ onMounted(function muntarJoc() {
                 }
 
                 objectes.forEach(function (objecte) {
-                    if (objecte.name !== "crear_sala" && objecte.name !== "unirse_sala") return;
+                    // Només la zona d'unir-se (crear sala està amagada)
+                    if (objecte.name !== "unirse_sala") return;
 
                     // Zona + capa del botó, per fer-lo créixer quan el personatge hi entra
                     escena.zonesBotons.push({
@@ -278,9 +323,10 @@ onMounted(function muntarJoc() {
                     // Activamos la zona para que detecte los clics
                     zona.setInteractive();
 
-                    zona.on("pointerdown", function () {
-                        // Evitamos que el clic llegue al mapa si hay un formulario abierto
-                        if (document.querySelector(".swal2-container.swal2-shown")) return;
+                    zona.on("pointerdown", function (pointer) {
+                        // Només clics fets directament sobre el mapa (no sobre un Swal que el tapa)
+                        if (pointer.event.target !== escena.game.canvas) return;
+                        if (Swal.isVisible()) return;
 
                         emit("accio", objecte.name);
                     });
@@ -292,7 +338,7 @@ onMounted(function muntarJoc() {
                     const etiqueta = event.target.tagName;
 
                     if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || etiqueta === "BUTTON") return;
-                    if (document.querySelector(".swal2-container.swal2-shown")) return;
+                    if (Swal.isVisible()) return;
 
                     const zona = this.zonesBotons.find((z) => z.dins);
                     if (zona) emit("accio", zona.objecte.name);
@@ -309,6 +355,9 @@ onMounted(function muntarJoc() {
                 if (!this.personatge) return;
 
                 this.personatge.actualitzar();
+
+                // A la sala, mirar a quina aula sóc
+                if (this.zonesAula) comprovarAula(this);
 
                 // Noms a sobre del cap
                 colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
@@ -388,12 +437,5 @@ onBeforeUnmount(function destruirJoc() {
     <div style="position: relative; display: inline-block;">
         <div ref="contenidorJoc"></div>
 
-        <div v-if="mostrarCrearSala" class="modal-fons">
-            <div class="modal">
-                <h2>Crear sala</h2>
-                <p>¿Quieres crear una nueva sala?</p>
-                <button @click="mostrarCrearSala = false">Cerrar</button>
-            </div>
-        </div>
     </div>
 </template>
