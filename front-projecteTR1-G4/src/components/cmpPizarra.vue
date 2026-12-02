@@ -2,7 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { socket } from '@/services/socket';
 
-// Qué pizarra abrimos (más adelante será, por ejemplo, "DAW2-A:aula_1")
+// Qué pizarra abrimos 
 const props = defineProps({
     idPizarra: {
         type: String,
@@ -22,7 +22,11 @@ let dibujando = false;
 let ultimoX = 0;
 let ultimoY = 0;
 
-// Dibuja UN trozo de línea, del punto (x0, y0) al (x1, y1)
+// Cursores de los demás
+const cursores = ref({});
+let ultimoEnvioCursor = 0;
+
+// Dibuja UN trozo de línea
 function dibujarTrazo(trazo) {
     ctx.beginPath();
     ctx.strokeStyle = trazo.color;
@@ -48,6 +52,8 @@ function empezar(event) {
 }
 
 function mover(event) {
+    enviarCursor(event.offsetX, event.offsetY);
+
     if (!dibujando) return;
 
     const trazo = {
@@ -59,11 +65,30 @@ function mover(event) {
         grosor: grosor.value
     };
 
-    dibujarTrazo(trazo);                  // lo dibujo yo
-    socket.emit('pizarra:trazo', trazo);  // y lo envío a los demás
+    dibujarTrazo(trazo);                  
+    socket.emit('pizarra:trazo', trazo);  
 
     ultimoX = event.offsetX;
     ultimoY = event.offsetY;
+}
+
+// Enviamos la posición del ratón como máximo cada 50 ms
+function enviarCursor(x, y) {
+    const ahora = Date.now();
+    if (ahora - ultimoEnvioCursor < 50) return;
+
+    socket.emit('pizarra:cursor', { x, y });
+    ultimoEnvioCursor = ahora;
+}
+
+// Llega el cursor de otro usuario
+function recibirCursor(datos) {
+    cursores.value[datos.id] = datos;
+}
+
+// Otro usuario ha salido de la pizarra: quitamos su cursor
+function eliminarCursor(id) {
+    delete cursores.value[id];
 }
 
 function parar() {
@@ -89,6 +114,8 @@ onMounted(() => {
 
     socket.on('pizarra:trazo', dibujarTrazo);
     socket.on('pizarra:estado', dibujarTodo);
+    socket.on('pizarra:cursor', recibirCursor);
+    socket.on('pizarra:cursor-eliminar', eliminarCursor);
     window.addEventListener('keydown', tecla);
 
     socket.emit('pizarra:entrar', props.idPizarra);
@@ -99,6 +126,8 @@ onUnmounted(() => {
 
     socket.off('pizarra:trazo', dibujarTrazo);
     socket.off('pizarra:estado', dibujarTodo);
+    socket.off('pizarra:cursor', recibirCursor);
+    socket.off('pizarra:cursor-eliminar', eliminarCursor);
     window.removeEventListener('keydown', tecla);
 });
 </script>
@@ -123,7 +152,8 @@ onUnmounted(() => {
             <button @click="borrarLoMio">Esborrar el meu</button>
         </div>
 
-        <!-- LIENZO (mismo tamaño que el mapa) -->
+        <!-- LIENZO (mismo tamaño que el mapa) + CURSORES -->
+        <div class="zona-dibujo">
         <canvas
             ref="canvas"
             width="800"
@@ -133,6 +163,16 @@ onUnmounted(() => {
             @mouseup="parar"
             @mouseleave="parar"
         ></canvas>
+
+        <div
+            v-for="(cursor, id) in cursores"
+            :key="id"
+            class="cursor"
+            :style="{ left: cursor.x + 'px', top: cursor.y + 'px', color: cursor.color }"
+        >
+            <span class="punt"></span>{{ cursor.nombre }}
+        </div>
+        </div>
 
     </div>
 </template>
@@ -173,6 +213,33 @@ onUnmounted(() => {
 
 .eines button:hover {
     background: #9266dc;
+}
+
+/* Contenedor para poner los cursores encima del canvas */
+.zona-dibujo {
+    position: relative;
+}
+
+.cursor {
+    position: absolute;
+    pointer-events: none;   /* el cursor no bloquea el ratón al dibujar */
+    transform: translate(9px, 9px);
+    padding: 3px 8px;
+    background: white;
+    border: 2px solid currentColor;
+    font-family: "Courier New", monospace;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.punt {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: currentColor;
 }
 
 canvas {

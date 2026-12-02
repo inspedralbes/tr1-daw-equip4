@@ -1,6 +1,6 @@
 import { obtenerUsuarios } from '../managers/userManager.js';
 
-// Trazos guardados de cada pizarra: { 'prova': [trazo, trazo, ...] }
+// Trazos guardados de cada pizarra
 const pizarras = {};
 
 // Nombre del room de Socket.IO de una pizarra
@@ -8,11 +8,22 @@ function nombreRoom(idPizarra) {
     return 'pizarra:' + idPizarra;
 }
 
+// Sacar a un usuario de su pizarra y avisar para que borren su cursor
+function salirDePizarra(socket, io) {
+    const idPizarra = socket.data.pizarra;
+    if (!idPizarra) return;
+
+    socket.leave(nombreRoom(idPizarra));
+    socket.data.pizarra = null;
+
+    io.to(nombreRoom(idPizarra)).emit('pizarra:cursor-eliminar', socket.id);
+}
+
 export function configurarPizarra(io) {
 
     io.on('connection', (socket) => {
 
-        // 1. Entrar en una pizarra: le enviamos todo lo que ya está dibujado
+        // 1. Entrar en una pizarra
         socket.on('pizarra:entrar', (idPizarra) => {
 
             const usuario = obtenerUsuarios().find(u => u.id === socket.id);
@@ -30,10 +41,12 @@ export function configurarPizarra(io) {
 
         // 2. Salir de la pizarra
         socket.on('pizarra:salir', () => {
-            if (!socket.data.pizarra) return;
+            salirDePizarra(socket, io);
+        });
 
-            socket.leave(nombreRoom(socket.data.pizarra));
-            socket.data.pizarra = null;
+        
+        socket.on('disconnect', () => {
+            salirDePizarra(socket, io);
         });
 
         // 3. Un trozo de línea nuevo: lo guardamos y lo enviamos a los demás
@@ -54,11 +67,29 @@ export function configurarPizarra(io) {
 
             pizarras[idPizarra].push(nuevoTrazo);
 
-            // A todos los de la pizarra MENOS al que lo ha dibujado
+            
             socket.to(nombreRoom(idPizarra)).emit('pizarra:trazo', nuevoTrazo);
         });
 
-        // 4. Borrar solo los trazos propios
+        // 4. El cursor se mueve
+        socket.on('pizarra:cursor', (posicion) => {
+
+            const idPizarra = socket.data.pizarra;
+            if (!idPizarra || !posicion) return;
+
+            const usuario = obtenerUsuarios().find(u => u.id === socket.id);
+            if (!usuario) return;
+
+            socket.to(nombreRoom(idPizarra)).emit('pizarra:cursor', {
+                id: socket.id,
+                nombre: usuario.nombre,
+                color: usuario.color,
+                x: posicion.x,
+                y: posicion.y
+            });
+        });
+
+        // 5. Borrar solo los trazos propios
         socket.on('pizarra:borrar', () => {
 
             const idPizarra = socket.data.pizarra;
@@ -66,7 +97,7 @@ export function configurarPizarra(io) {
 
             pizarras[idPizarra] = pizarras[idPizarra].filter(t => t.autor !== socket.id);
 
-            // A TODOS (también a mí): la pizarra entera actualizada
+            // A TODOS (también a mí)
             io.to(nombreRoom(idPizarra)).emit('pizarra:estado', pizarras[idPizarra]);
         });
 
