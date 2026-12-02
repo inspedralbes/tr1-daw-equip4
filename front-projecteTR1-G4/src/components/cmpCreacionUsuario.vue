@@ -12,6 +12,8 @@ const router = useRouter();
 const dispositivos = useDispositivosStore();
 const clavesStore = useClavesStore();  
 
+
+let carregant = ref(false);
 let nombre = ref('');
 let rol = ref('');
 let avatar = ref('');
@@ -93,6 +95,9 @@ async function enviarRegistro() {
         return;
     }
 
+    //Para cambiar a estado de cargar
+    carregant.value = true;
+    
     // Esperar a la conexión
     if (!socket.connected) {
         socket.connect();
@@ -102,6 +107,8 @@ async function enviarRegistro() {
     // Recogemos las claves (si aún no están, esperamos lo que falte)
     const claves = await promesaClaves;
     console.log('Claves listas. Clave pública:', claves.clavePublica);
+
+    
 
     // Enviar registro
     socket.emit('registrar-usuari', {
@@ -120,6 +127,7 @@ async function enviarRegistro() {
             clavesStore.guardarClaves(claves);
             router.push('/lobby');
         } else {
+            carregant.value = false;
             alertaError(resultado.mensaje);
         }
 
@@ -269,8 +277,11 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- BOTÓ ENTRAR -->
-                <button type="submit" class="boton-entrar">
-                    Entrar a Pixel Plaza →
+                <button type="submit" class="boton-entrar" :disabled="carregant">
+                    <span v-if="carregant">
+                        <span class="roda"></span> Carregant...
+                    </span>
+                    <span v-else>Entrar a Pixel Plaza →</span>
                 </button>
 
             </form>
@@ -474,6 +485,29 @@ onBeforeUnmount(() => {
 .boton-entrar:hover {
     background: #4d5fc5;
     transform: translateY(-2px);
+}
+
+/* RODA DE CÀRREGA */
+.roda {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 3px solid rgba(255, 255, 255, 0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    vertical-align: middle;
+    margin-right: 8px;
+    animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+    to { transform: rotate(360deg); }
+}
+
+.boton-entrar:disabled {
+    background: #8f9ae3;
+    cursor: wait;
+    transform: none;
 }
 
 </style>
