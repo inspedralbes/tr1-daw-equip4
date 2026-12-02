@@ -6,53 +6,48 @@ export const useDispositivosStore = defineStore('dispositivos', () => {
     const camara = ref(false);
     const micro = ref(true);
     const stream = ref(null);
+    const enTrucada = ref(false);
 
+    // Apagar cámara y micro
+    function apagar() {
+        if (stream.value) stream.value.getTracks().forEach(t => t.stop());
+        stream.value = null;
+        camara.value = false;
+    }
+
+    // Botón de cámara del registro
     async function activarDesactivarCamara() {
-
-        if (camara.value) {
-
-            // Apagar cámara
-            if (stream.value) {
-                stream.value.getTracks().forEach(track => track.stop());
-                stream.value = null;
-            }
-
-            camara.value = false;
-
-        } else {
-
-            // Encender cámara
-            try {
-                stream.value = await navigator.mediaDevices.getUserMedia({
-                    video: true,
-                    audio: false
-                });
-
-                camara.value = true;
-
-            } catch (error) {
-                console.error('Error al acceder a la cámara:', error);
-                throw error;
-            }
-        }
+        if (camara.value) return apagar();
+        stream.value = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        camara.value = true;
     }
 
+    // Botón de micro (registro y llamada)
     function activarDesactivarMicro() {
-
-    micro.value = !micro.value;
-
-    if (stream.value) {
-        stream.value.getAudioTracks().forEach(track => {
-            track.enabled = micro.value;
-        });
+        micro.value = !micro.value;
+        if (stream.value) stream.value.getAudioTracks().forEach(t => t.enabled = micro.value);
     }
-}
 
-    return {
-        camara,
-        micro,
-        stream,
-        activarDesactivarCamara,
-        activarDesactivarMicro
-    };
+    // Entrar en la llamada: pedimos cámara y micro
+    async function prepararTrucada() {
+        apagar();
+        stream.value = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        stream.value.getAudioTracks().forEach(t => t.enabled = micro.value);
+        camara.value = true;
+        enTrucada.value = true;
+    }
+
+    // Botón de cámara de la llamada (sin colgar)
+    function activarDesactivarVideo() {
+        camara.value = !camara.value;
+        stream.value.getVideoTracks().forEach(t => t.enabled = camara.value);
+    }
+
+    // Salir de la llamada
+    function sortirTrucada() {
+        apagar();
+        enTrucada.value = false;
+    }
+
+    return { camara, micro, stream, enTrucada, activarDesactivarCamara, activarDesactivarMicro, prepararTrucada, activarDesactivarVideo, sortirTrucada };
 });
