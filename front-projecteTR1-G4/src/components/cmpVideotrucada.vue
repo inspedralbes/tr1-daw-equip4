@@ -1,27 +1,23 @@
 <script setup>
-import { shallowRef, ref, onUnmounted } from 'vue';
+import { shallowRef, onUnmounted } from 'vue';
 import SimplePeer from 'simple-peer/simplepeer.min.js';
 import { socket } from '@/services/socket';
+import { useDispositivosStore } from '@/stores/dispositivosStore';
 
-let enTrucada = ref(false);
-let micro = ref(true);
-let camara = ref(true);
-let elMeuVideo = shallowRef(null);
-let videos = shallowRef([]);   // vídeos dels altres
-let peers = {};                // una connexió per usuari
+const dispositivos = useDispositivosStore();
 
-// crear la connexió amb un altre usuari
+let videos = shallowRef([]);   // vídeos de los demás
+let peers = {};                // una conexión por usuario
+
+// Crear la conexión con otro usuario
 function crearPeer(id, iniciador) {
     const peer = new SimplePeer({
         initiator: iniciador,
-        stream: elMeuVideo.value,
+        stream: dispositivos.stream,
         config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
     });
 
-    peer.on('signal', (data) => {
-        socket.emit('senyal', { to: id, data: data });
-    });
-
+    peer.on('signal', (data) => socket.emit('senyal', { to: id, data: data }));
     peer.on('stream', (remoteStream) => {
         videos.value = [...videos.value, { id: id, remoteStream: remoteStream }];
     });
@@ -29,52 +25,37 @@ function crearPeer(id, iniciador) {
     peers[id] = peer;
 }
 
+// Entrar en la llamada
 async function entrar() {
-    elMeuVideo.value = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    enTrucada.value = true;
+    try {
+        await dispositivos.prepararTrucada();
+    } catch (error) {
+        alert('No se ha encontrado cámara o micrófono.');
+        return;
+    }
     socket.emit('unir-trucada');
 }
 
-// Silenciar o activar el micro sense penjar
-function canviarMicro() {
-    micro.value = !micro.value;
-    elMeuVideo.value.getAudioTracks().forEach(t => t.enabled = micro.value);
-}
-
-// Apagar o encendre la càmera sense penjar
-function canviarCamara() {
-    camara.value = !camara.value;
-    elMeuVideo.value.getVideoTracks().forEach(t => t.enabled = camara.value);
-}
-
-// Sortir de la trucada: tancar connexions i apagar la càmera
+// Salir: cerrar las conexiones y apagar la cámara
 function sortir() {
     socket.emit('sortir-trucada');
-
     Object.values(peers).forEach(peer => peer.destroy());
     peers = {};
     videos.value = [];
-
-    elMeuVideo.value.getTracks().forEach(t => t.stop());
-    elMeuVideo.value = null;
-    enTrucada.value = false;
-    micro.value = true;
-    camara.value = true;
+    dispositivos.sortirTrucada();
 }
 
-// quan entro, connecto amb els que ja hi eren
-socket.on('usuaris-trucada', (ids) => {
-    ids.forEach(id => crearPeer(id, true));
-});
+// Al entrar, conectamos con los que ya estaban
+socket.on('usuaris-trucada', (ids) => ids.forEach(id => crearPeer(id, true)));
 
-// quan arriba un missatge d'un altre usuari
+// Cuando llega un mensaje de otro usuario
 socket.on('senyal', ({ from, data }) => {
-    if (!enTrucada.value) return;
+    if (!dispositivos.enTrucada) return;
     if (!peers[from]) crearPeer(from, false);
     peers[from].signal(data);
 });
 
-// deixar d'escoltar en sortir del lobby
+// Dejar de escuchar al salir del lobby
 onUnmounted(() => {
     socket.off('usuaris-trucada');
     socket.off('senyal');
@@ -83,16 +64,16 @@ onUnmounted(() => {
 
 <template>
     <div class="trucada">
-        <button v-if="!enTrucada" @click="entrar">Entrar a la videotrucada</button>
+        <button v-if="!dispositivos.enTrucada" @click="entrar">Entrar a la videotrucada</button>
 
         <div v-else>
             <div class="videos">
-                <video :srcObject="elMeuVideo" autoplay playsinline muted></video>
+                <video :srcObject="dispositivos.stream" autoplay playsinline muted></video>
                 <video v-for="v in videos" :key="v.id" :srcObject="v.remoteStream" autoplay playsinline></video>
             </div>
 
-            <button @click="canviarMicro">{{ micro ? 'Silenciar micro' : 'Activar micro' }}</button>
-            <button @click="canviarCamara">{{ camara ? 'Apagar càmera' : 'Encendre càmera' }}</button>
+            <button @click="dispositivos.activarDesactivarMicro">{{ dispositivos.micro ? 'Silenciar micro' : 'Activar micro' }}</button>
+            <button @click="dispositivos.activarDesactivarVideo">{{ dispositivos.camara ? 'Apagar càmera' : 'Encendre càmera' }}</button>
             <button @click="sortir">Sortir de la trucada</button>
         </div>
     </div>
