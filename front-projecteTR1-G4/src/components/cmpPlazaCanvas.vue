@@ -7,6 +7,7 @@ import { socket } from "@/services/socket";
 const contenidorJoc = ref(null);
 const emit = defineEmits(["accio"]);
 let jocPhaser = null;
+
 const propietats = defineProps({
     tipusMapa: {
         type: String,
@@ -67,7 +68,9 @@ function actualitzarJugadors(escena, usuaris) {
                     textura,
                     escena.escalaPersonatge
                 );
+
                 escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
+
                 escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
                     nombre: usuari.nombre,
                     color: usuari.color,
@@ -87,6 +90,7 @@ function actualitzarJugadors(escena, usuaris) {
                 textura,
                 escena.escalaPersonatge
             );
+
             escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
         }
     });
@@ -106,7 +110,6 @@ function moureAltreJugador(escena, usuari) {
     const jugador = escena.altresJugadors[usuari.id];
     if (!jugador) return;
 
-    
     escena.tweens.killTweensOf(jugador.sprite);
     escena.tweens.add({
         targets: jugador.sprite,
@@ -213,12 +216,14 @@ onMounted(function muntarJoc() {
                     this.scale.width / mapaSala.widthInPixels,
                     this.scale.height / mapaSala.heightInPixels
                 ) * (propietats.tipusMapa === "sala" ? 2 : 1);
+
                 this.escalaPersonatge = configuracioMapa.escalaPersonatge;
                 this.cameras.main.setZoom(zoomMapa);
                 this.cameras.main.centerOn(
                     mapaSala.widthInPixels / 2,
                     mapaSala.heightInPixels / 2
                 );
+
                 this.personatge = null;
                 this.altresJugadors = {};
                 this.etiquetes = {};
@@ -243,6 +248,7 @@ onMounted(function muntarJoc() {
                         x: puntSpawn.x,
                         y: puntSpawn.y
                     };
+
                     this.cameras.main.setBounds(
                         0,
                         0,
@@ -269,27 +275,35 @@ onMounted(function muntarJoc() {
                         objecte.height
                     );
 
+                    // Activamos la zona para que detecte los clics
                     zona.setInteractive();
+
                     zona.on("pointerdown", function () {
+                        // Evitamos que el clic llegue al mapa si hay un formulario abierto
+                        if (document.querySelector(".swal2-container.swal2-shown")) return;
+
                         emit("accio", objecte.name);
                     });
                 });
 
-                // ENTER també obre el formulari de la zona on és el personatge
+                // ENTER también abre el formulario de la zona donde está el personaje
                 this.input.keyboard.on("keydown-ENTER", (event) => {
-                    // Si s'escriu al xat o hi ha un diàleg obert, ENTER no ha de fer res aquí
+                    // Si se escribe al chat o hay un diálogo abierto, ENTER no hace nada aquí
                     const etiqueta = event.target.tagName;
+
                     if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || etiqueta === "BUTTON") return;
-                    if (document.querySelector(".swal2-container")) return;
+                    if (document.querySelector(".swal2-container.swal2-shown")) return;
 
                     const zona = this.zonesBotons.find((z) => z.dins);
                     if (zona) emit("accio", zona.objecte.name);
                 });
+
                 // Llista de jugadors i moviment dels altres
                 socket.on("llista-usuaris", (usuaris) => actualitzarJugadors(this, usuaris));
                 socket.on("usuari-mogut", (usuari) => moureAltreJugador(this, usuari));
                 socket.emit("demanar-usuaris");
             },
+
             // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
             update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
@@ -298,15 +312,16 @@ onMounted(function muntarJoc() {
 
                 // Noms a sobre del cap
                 colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
+
                 Object.keys(this.altresJugadors).forEach((id) => {
                     colocarEtiqueta(this.etiquetes[id], this.altresJugadors[id].sprite);
                 });
 
-                // Envio la posició mentre em moc, i un cop més quan m'aturo
+                // Envio la posición mientras me muevo, y una vez más cuando me paro
                 const sprite = this.personatge.sprite;
                 const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
+                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
                 const hanPassat50ms = time - this.ultimEnviament >= 50;
                 const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
 
@@ -317,6 +332,7 @@ onMounted(function muntarJoc() {
                         direccio: this.personatge.direccioActual,
                         enMoviment: enMoviment
                     });
+
                     this.ultimEnviament = time;
                 }
 
@@ -341,6 +357,7 @@ onMounted(function muntarJoc() {
                     const escala = dins ? 1.15 : 1;
 
                     if (zona.tween) zona.tween.stop();
+
                     zona.tween = this.tweens.add({
                         targets: zona.capa,
                         scaleX: escala,
