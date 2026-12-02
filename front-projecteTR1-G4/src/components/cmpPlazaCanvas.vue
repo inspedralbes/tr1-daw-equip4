@@ -170,8 +170,16 @@ onMounted(function muntarJoc() {
                     "tilesetSala"
                 );
 
+                this.capesBotons = {};
+                this.zonesBotons = [];
+
                 configuracioMapa.capes.forEach(function (nomCapa) {
                     const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
+
+                    // Guardem les capes dels botons del lobby per fer-los créixer
+                    if (nomCapa === "Crear_sala" || nomCapa === "Unirse_sala") {
+                        this.capesBotons[nomCapa.toLowerCase()] = capaMapa;
+                    }
 
                     if (nomCapa === configuracioMapa.capaColisions) {
                         capaMapa.setCollisionByExclusion([-1]);
@@ -246,6 +254,14 @@ onMounted(function muntarJoc() {
                 objectes.forEach(function (objecte) {
                     if (objecte.name !== "crear_sala" && objecte.name !== "unirse_sala") return;
 
+                    // Zona + capa del botó, per fer-lo créixer quan el personatge hi entra
+                    escena.zonesBotons.push({
+                        objecte: objecte,
+                        capa: escena.capesBotons[objecte.name],
+                        tween: null,
+                        dins: false
+                    });
+
                     const zona = escena.add.zone(
                         objecte.x + objecte.width / 2,
                         objecte.y + objecte.height / 2,
@@ -259,6 +275,16 @@ onMounted(function muntarJoc() {
                     });
                 });
 
+                // ENTER també obre el formulari de la zona on és el personatge
+                this.input.keyboard.on("keydown-ENTER", (event) => {
+                    // Si s'escriu al xat o hi ha un diàleg obert, ENTER no ha de fer res aquí
+                    const etiqueta = event.target.tagName;
+                    if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || etiqueta === "BUTTON") return;
+                    if (document.querySelector(".swal2-container")) return;
+
+                    const zona = this.zonesBotons.find((z) => z.dins);
+                    if (zona) emit("accio", zona.objecte.name);
+                });
                 // Llista de jugadors i moviment dels altres
                 socket.on("llista-usuaris", (usuaris) => actualitzarJugadors(this, usuaris));
                 socket.on("usuari-mogut", (usuari) => moureAltreJugador(this, usuari));
@@ -295,6 +321,36 @@ onMounted(function muntarJoc() {
                 }
 
                 this.estavaEnMoviment = enMoviment;
+
+                // El botó creix una mica quan el personatge és dins de la seva zona
+                const peuX = sprite.body.center.x;
+                const peuY = sprite.body.center.y;
+
+                this.zonesBotons.forEach((zona) => {
+                    const objecte = zona.objecte;
+
+                    const dins =
+                        peuX >= objecte.x &&
+                        peuX <= objecte.x + objecte.width &&
+                        peuY >= objecte.y &&
+                        peuY <= objecte.y + objecte.height;
+
+                    if (dins === zona.dins) return;
+                    zona.dins = dins;
+
+                    const escala = dins ? 1.15 : 1;
+
+                    if (zona.tween) zona.tween.stop();
+                    zona.tween = this.tweens.add({
+                        targets: zona.capa,
+                        scaleX: escala,
+                        scaleY: escala,
+                        x: (objecte.x + objecte.width / 2) * (1 - escala),
+                        y: (objecte.y + objecte.height / 2) * (1 - escala),
+                        duration: dins ? 150 : 200,
+                        ease: dins ? "Back.easeOut" : "Linear"
+                    });
+                });
             }
         }
     });
