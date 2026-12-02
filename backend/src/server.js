@@ -6,6 +6,7 @@ import { configurarSockets } from './sockets/userSocket.js';
 import { configurarChat } from './sockets/chatSocket.js';
 import { configurarTrucada } from './sockets/trucadaSocket.js';
 import { configurarPizarra } from './sockets/pizarraSocket.js';
+import { configurarSales } from './sockets/salaSocket.js';
 
 const origen = process.env.CLIENT_URL || 'http://localhost:5173';
 
@@ -34,6 +35,7 @@ configurarSockets(io);
 configurarChat(io);
 configurarTrucada(io);
 configurarPizarra(io);
+configurarSales(io);
 
 // Comprobar que el backend funciona
 app.get('/health', (req, res) => {
