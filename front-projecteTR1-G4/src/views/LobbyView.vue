@@ -5,11 +5,11 @@ import { socket } from '@/services/socket';
 import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import cmpVideotrucada from '@/components/cmpVideotrucada.vue';
+import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 import { ref } from 'vue';
 import cmpPizarra from '@/components/cmpPizarra.vue';
 
 const mostrarPizarra = ref(false);   // PROVISIONAL: para probar la pizarra
-import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 
 const router = useRouter();
 
@@ -57,8 +57,17 @@ async function gestionarAccio(accio) {
 
         <div class="contingut">
             <cmpVideotrucada />
-            <cmpPlazaCanvas @accio="mostrarMissatge" />
-            <cmpChatGeneral />
+            <div>
+                <button @click="mostrarPizarra = true">Provar pizarra</button>
+                <div v-show="!mostrarPizarra">
+                    <cmpPlazaCanvas @accio="gestionarAccio" />
+                </div>
+                <cmpPizarra v-if="mostrarPizarra" id-pizarra="prova" @tancar="mostrarPizarra = false" />
+            </div>
+            <div class="columna-dreta">
+                <cmpChatGeneral />
+                <cmpUsuarisConnectats />
+            </div>
         </div>
     </main>
 </template>
