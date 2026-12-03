@@ -4,6 +4,7 @@ import {
     obtenerUsuarios,
     moureUsuario
 } from '../managers/userManager.js';
+import { obtenirHorariAlumne } from '../managers/horarioManager.js';
 
 export function configurarSockets(io) {
 
@@ -46,6 +47,34 @@ export function configurarSockets(io) {
         // El lobby pide la lista cuando se carga
         socket.on('demanar-usuaris', () => {
             socket.emit('llista-usuaris', obtenerUsuarios());
+        });
+
+        socket.on('demanar-horari-alumne', async () => {
+            let identificadorUsuariBD = socket.data.identificadorUsuariBD;
+            const horariProva = !identificadorUsuariBD && process.env.NODE_ENV !== 'production';
+
+            if (horariProva) {
+                identificadorUsuariBD = 4;
+            }
+
+            if (!identificadorUsuariBD) {
+                socket.emit('resultat-horari', {
+                    correcte: false,
+                    missatge: 'El compte encara no està vinculat a la base de dades.'
+                });
+                return;
+            }
+
+            try {
+                const resultat = await obtenirHorariAlumne(identificadorUsuariBD);
+                socket.emit('resultat-horari', { correcte: true, ...resultat, prova: horariProva });
+            } catch (error) {
+                console.error('Error en carregar l’horari de l’alumne:', error);
+                socket.emit('resultat-horari', {
+                    correcte: false,
+                    missatge: 'No s’ha pogut carregar l’horari. Torna-ho a provar més tard.'
+                });
+            }
         });
 
         // Un usuario se ha movido: se avisa al resto
