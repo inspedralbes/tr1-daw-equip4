@@ -2,7 +2,8 @@ import {
     registrarUsuario,
     eliminarUsuario,
     obtenerUsuarios,
-    moureUsuario
+    moureUsuario,
+    canviarAula
 } from '../managers/userManager.js';
 
 export function configurarSockets(io) {
@@ -54,6 +55,17 @@ export function configurarSockets(io) {
             if (usuario) {
                 socket.broadcast.emit('usuari-mogut', usuario);
             }
+        });
+
+        // Cuando alguien entra o sale de un aula, guardamos dónde está y avisamos a todos
+        socket.on('entrar-aula', ({ aula }) => {
+            canviarAula(socket.id, aula);
+            io.emit('llista-usuaris', obtenerUsuarios());
+        });
+
+        socket.on('sortir-aula', () => {
+            canviarAula(socket.id, null);
+            io.emit('llista-usuaris', obtenerUsuarios());
         });
 
         // Desconectar usuario
