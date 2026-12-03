@@ -21,6 +21,11 @@ const usuarios = [
 // ---------- INICIAR SESIÓN ----------
 export async function comprobarLogin(correo, contrasena) {
 
+    // Si no llegan textos, no seguimos (así el servidor no se cae)
+    if (typeof correo !== 'string' || typeof contrasena !== 'string') {
+        return { correcto: false, mensaje: 'Correu o contrasenya incorrectes' };
+    }
+
     const usuario = usuarios.find(u => u.correo === correo);
 
     // Mismo mensaje si el correo no existe o si la contraseña está mal
@@ -35,10 +40,10 @@ export async function comprobarLogin(correo, contrasena) {
 }
 
 
-// ---------- REGISTRO, PASO 1: el correo se puede usar? ----------
+// ---------- REGISTRO, PASO 1: ¿el correo se puede usar? ----------
 export function comprobarCorreo(correo) {
 
-    if (!correo || !correo.includes('@')) {
+    if (typeof correo !== 'string' || !correo.includes('@')) {
         return { correcto: false, mensaje: 'El correu no és vàlid' };
     }
 
@@ -50,8 +55,12 @@ export function comprobarCorreo(correo) {
 }
 
 
-// ---------- REGISTRO: crear la cuenta ----------
+// ---------- REGISTRO, PASO 2: crear la cuenta ----------
 export async function registrarCuenta(datos) {
+
+    if (!datos) {
+        return { correcto: false, mensaje: 'Falten dades' };
+    }
 
     // 1. El correo (otra vez, por si alguien lo ha cogido mientras tanto)
     const resultadoCorreo = comprobarCorreo(datos.correo);
@@ -60,14 +69,15 @@ export async function registrarCuenta(datos) {
     }
 
     // 2. Contraseña y nombre
-    if (!datos.contrasena || datos.contrasena.length < 8) {
+    if (typeof datos.contrasena !== 'string' || datos.contrasena.length < 8) {
         return { correcto: false, mensaje: 'La contrasenya ha de tenir com a mínim 8 caràcters' };
     }
-    if (!datos.nombre || datos.nombre.trim().length < 2) {
+    if (typeof datos.nombre !== 'string' || datos.nombre.trim().length < 2) {
         return { correcto: false, mensaje: 'Nom no vàlid' };
     }
 
     // 3. Alumno: grupo válido. Profesor: código correcto.
+    // TODO: antes de la entrega, quitar 'pedralbes2026' y ponerlo solo en el .env
     if (datos.rol === 'Alumno' && !GRUPOS.includes(datos.grupo)) {
         return { correcto: false, mensaje: 'Tria el teu grup' };
     }
@@ -88,6 +98,7 @@ export async function registrarCuenta(datos) {
     };
 
     usuarios.push(nuevo);
+    console.log(nuevo)
 
     return {
         correcto: true,

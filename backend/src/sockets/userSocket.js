@@ -5,12 +5,12 @@ import {
     moureUsuario
 } from '../managers/userManager.js';
 
-import { 
+import {
     comprobarLogin,
     registrarCuenta,
-    comprobarCorreoDisponible, 
+    comprobarCorreo,
     GRUPOS
-    } from '../managers/authManager.js';
+} from '../managers/authManager.js';
 
 export function configurarSockets(io) {
 
@@ -19,12 +19,12 @@ export function configurarSockets(io) {
         console.log('Usuario conectado:', socket.id);
 
         // Registro, paso 1: ¿se puede usar este correo?
-        socket.on('comprovar-correu', async (correo) => {
-            const resultado = await comprobarCorreoDisponible(correo);
+        socket.on('comprovar-correu', (correo) => {
+            const resultado = comprobarCorreo(correo);
             socket.emit('resultat-comprovar-correu', resultado);
         });
 
-                // Iniciar sesión
+        // Iniciar sesión
         socket.on('login', async (datos) => {
             const resultado = await comprobarLogin(datos?.correo, datos?.contrasena);
 
@@ -57,21 +57,25 @@ export function configurarSockets(io) {
             socket.emit('llista-usuaris', obtenerUsuarios());
         });
 
-        // Registrar usuario
+        // Entrar al lobby (después del login o del registro)
         socket.on('registrar-usuari', (datos) => {
 
-            const CODI_PROFE = process.env.CODI_PROFE || 'pedralbes2026';
-
-            // Si es profesor, comprobar el código
-            if (datos.rol === 'Profesor' && datos.codi !== CODI_PROFE) {
-                socket.emit('resultado-registre', {
-                    correcto: false,
-                    mensaje: 'Codi de professor incorrecte'
-                });
+            // Solo puede entrar quien ha iniciado sesión
+            if (!socket.data.login) {
+                socket.emit('resultado-registre', { correcto: false, mensaje: "Has d'iniciar sessió" });
                 return;
             }
 
-            const resultado = registrarUsuario(datos, socket.id);
+            // Nombre, rol y grupo vienen del login, no del navegador
+            const resultado = registrarUsuario({
+                correo: socket.data.login.correo,
+                nombre: socket.data.login.nombre,
+                rol: socket.data.login.rol,
+                grupo: socket.data.login.grupo,
+                avatar: datos?.avatar,
+                clavePublica: datos?.clavePublica
+            }, socket.id);
+
             console.log(resultado);
 
             // Responder al usuario
@@ -81,7 +85,6 @@ export function configurarSockets(io) {
             if (resultado.correcto) {
                 io.emit('llista-usuaris', obtenerUsuarios());
             }
-
         });
 
         // El lobby pide la lista cuando se carga
