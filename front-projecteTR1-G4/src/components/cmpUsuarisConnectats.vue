@@ -19,9 +19,12 @@ function ubicacio(u) {
     return nomsAules[u.aula] || u.aula;
 }
 
-// Guardar la lista que envía el servidor
+// Guardar solo los usuarios que están en mi misma sala
 function rebreUsuaris(llista) {
-    usuaris.value = llista;
+    const jo = llista.find(u => u.id === socket.id);
+    const salaMeva = jo ? jo.sala : null;
+
+    usuaris.value = llista.filter(u => u.sala === salaMeva);
 }
 
 onMounted(() => {
