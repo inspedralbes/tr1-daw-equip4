@@ -5,11 +5,52 @@ import {
     moureUsuario
 } from '../managers/userManager.js';
 
+import { 
+    comprobarLogin,
+    registrarCuenta,
+    comprobarCorreoDisponible, 
+    GRUPOS
+    } from '../managers/authManager.js';
+
 export function configurarSockets(io) {
 
     io.on('connection', (socket) => {
 
         console.log('Usuario conectado:', socket.id);
+
+        // Registro, paso 1: ¿se puede usar este correo?
+        socket.on('comprovar-correu', async (correo) => {
+            const resultado = await comprobarCorreoDisponible(correo);
+            socket.emit('resultat-comprovar-correu', resultado);
+        });
+
+                // Iniciar sesión
+        socket.on('login', async (datos) => {
+            const resultado = await comprobarLogin(datos?.correo, datos?.contrasena);
+
+            // Guardamos quién ha iniciado sesión en este socket
+            if (resultado.correcto) {
+                socket.data.login = resultado.usuario;
+            }
+
+            socket.emit('resultado-login', resultado);
+        });
+
+        // Crear la cuenta (al final del paso 2)
+        socket.on('registre', async (datos) => {
+            const resultado = await registrarCuenta(datos);
+
+            if (resultado.correcto) {
+                socket.data.login = resultado.usuario;
+            }
+
+            socket.emit('resultado-registre-compte', resultado);
+        });
+
+        // Lista de grupos para el desplegable
+        socket.on('demanar-grups', () => {
+            socket.emit('llista-grups', GRUPOS);
+        });
 
         // Enviar lista de usuarios conectados
         socket.on('obtenir-usuaris', () => {
