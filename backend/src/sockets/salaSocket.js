@@ -2,19 +2,37 @@ import { obtenerUsuarios } from '../managers/userManager.js';
 
 // Salas fijas del instituto (siempre abiertas)
 const SALES = [
-    { nombre: '1r ESO', grup: 'ESO' },
-    { nombre: '2n ESO', grup: 'ESO' },
-    { nombre: '3r ESO', grup: 'ESO' },
-    { nombre: '4t ESO', grup: 'ESO' },
-    { nombre: '1r DAM', grup: 'Cicles Formatius' },
-    { nombre: '2n DAM', grup: 'Cicles Formatius' },
-    { nombre: '1r DAW', grup: 'Cicles Formatius' },
-    { nombre: '2n DAW', grup: 'Cicles Formatius' },
-    { nombre: '1r SMIX', grup: 'Cicles Formatius' },
-    { nombre: '2n SMIX', grup: 'Cicles Formatius' },
-    { nombre: '1r ASIX', grup: 'Cicles Formatius' },
-    { nombre: '2n ASIX', grup: 'Cicles Formatius' }
+    { nombre: '1r ESO', grup: 'ESO', aules: aulesESO('1r ESO') },
+    { nombre: '2n ESO', grup: 'ESO', aules: aulesESO('2n ESO') },
+    { nombre: '3r ESO', grup: 'ESO', aules: aulesESO('3r ESO') },
+    { nombre: '4t ESO', grup: 'ESO', aules: aulesESO('4t ESO') },
+    { nombre: 'DAM', grup: 'Cicles Formatius', aules: aulesCicle('DAM') },
+    { nombre: 'DAW', grup: 'Cicles Formatius', aules: aulesCicle('DAW') },
+    { nombre: 'SMIX', grup: 'Cicles Formatius', aules: aulesCicle('SMIX') },
+    { nombre: 'ASIX', grup: 'Cicles Formatius', aules: aulesCicle('ASIX') }
 ];
+
+
+function aulesESO(curs) {
+    return {
+        Aula_1: curs + ' A',
+        Aula_2: curs + ' B',
+        Aula_3: curs + ' C',
+        Aula_4: curs + ' D'
+    };
+}
+
+function aulesCicle(cicle) {
+    return {
+        Aula_1: '1r' + cicle,
+        Aula_2: '2n' + cicle
+    };
+}
+
+const AULES_COMUNS = {
+    Profesores: 'Sala de professors',
+    Descanso: 'Zona de descans'
+};
 
 // Reuniones creadas por profes (solo para profes)
 // Siguen abiertas mientras haya alguien dentro; si se quedan vacías, se cierran al cabo de un rato
@@ -24,7 +42,7 @@ let reunions = [];
 const TEMPS_REUNIO_BUIDA = Number(process.env.TEMPS_REUNIO_BUIDA) || 2 * 60 * 1000;
 
 // Aulas que hay dentro de cada sala (las zonas del mapa del instituto)
-const AULES = ['Aula_1', 'Aula_2', 'Profesores', 'Descanso'];
+const AULES = ['Aula_1', 'Aula_2', 'Aula_3', 'Aula_4', 'Profesores', 'Descanso'];
 
 export function configurarSales(io) {
 
@@ -247,11 +265,15 @@ export function configurarSales(io) {
         socket.on('demanar-info-sala', () => {
             const usuari = buscarUsuari(socket.id);
             const reunio = usuari ? reunions.find(r => r.nombre === usuari.sala) : null;
+            const fixa = usuari ? SALES.find(s => s.nombre === usuari.sala) : null;
+
 
             socket.emit('info-sala', {
                 nombre: usuari ? usuari.sala : null,
                 esReunio: !!reunio,
-                esCreador: !!reunio && reunio.profeId === socket.id
+                esCreador: !!reunio && reunio.profeId === socket.id,
+                // Nombre de cada aula en esta sala (en las reuniones, Aula 1, Aula 2...)
+                nomsAules: { ...(fixa ? fixa.aules : {}), ...AULES_COMUNS }
             });
         });
 
