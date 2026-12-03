@@ -6,7 +6,7 @@ import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
-const emit = defineEmits(["accio", "canvi-aula"]);
+const emit = defineEmits(["accio", "canvi-aula", "aula-denegada"]);
 let aulaAnterior = null;
 let jocPhaser = null;
 
@@ -14,6 +14,11 @@ const propietats = defineProps({
     tipusMapa: {
         type: String,
         default: "lobby"
+    },
+    // Aules on pot entrar (a la sala). null = encara no ho sabem, no es bloqueja res
+    aulesPermeses: {
+        type: Array,
+        default: null
     }
 });
 
@@ -157,7 +162,8 @@ function crearEtiqueta(escena, usuari) {
 
 // Mira a quina aula és el personatge i avisa quan canvia
 function comprovarAula(escena) {
-    const peus = escena.personatge.sprite.body.center;
+    const sprite = escena.personatge.sprite;
+    const peus = sprite.body.center;
 
     const zona = escena.zonesAula.find(function (objecte) {
         return peus.x >= objecte.x && peus.x <= objecte.x + objecte.width &&
@@ -165,6 +171,21 @@ function comprovarAula(escena) {
     });
 
     const aula = zona ? zona.name : null;
+
+    // Aula prohibida: el tornem on era just abans i avisem
+    if (aula && propietats.aulesPermeses && !propietats.aulesPermeses.includes(aula)) {
+        sprite.body.reset(escena.ultimaPosicioPermesa.x, escena.ultimaPosicioPermesa.y);
+
+        // Un avís cada 1,5 s com a molt (si no, sortiria a cada fotograma)
+        if (escena.time.now - escena.ultimAvisAula > 1500) {
+            escena.ultimAvisAula = escena.time.now;
+            emit("aula-denegada", aula);
+        }
+        return;
+    }
+
+    // És un lloc permès: el guardem per si hem de tornar-hi
+    escena.ultimaPosicioPermesa = { x: sprite.x, y: sprite.y };
 
     if (aula !== aulaAnterior) {
         aulaAnterior = aula;
@@ -292,6 +313,10 @@ onMounted(function muntarJoc() {
                         x: puntSpawn.x,
                         y: puntSpawn.y
                     };
+
+                    // Per tornar enrere si intenta entrar a una aula que no és seva
+                    this.ultimaPosicioPermesa = { ...this.posicioInicial };
+                    this.ultimAvisAula = -Infinity;
 
                     this.cameras.main.setBounds(
                         0,

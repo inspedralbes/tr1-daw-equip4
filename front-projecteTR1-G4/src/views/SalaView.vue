@@ -18,6 +18,9 @@ let esCreador = ref(false);   // si sóc qui ha creat la reunió
 // Nom de cada aula en aquesta sala (ens ho diu el servidor)
 let nomsAules = ref({});
 
+// Aules on puc entrar (el canvas no em deixa passar a les altres)
+let aulesPermeses = ref(null);
+
 // Si una aula no té nom (per exemple a les reunions), "Aula_3" → "Aula 3"
 function nomAula(codi) {
     return nomsAules.value[codi] || codi.replace('_', ' ');
@@ -48,6 +51,23 @@ function tancarReunio() {
 function onInfoSala(info) {
     esCreador.value = info.esCreador;
     nomsAules.value = info.nomsAules || {};
+    aulesPermeses.value = info.aulesPermeses || [];
+}
+
+// El canvas m'ha tornat enrere perquè no puc entrar a aquesta aula
+function avisAulaDenegada(codi) {
+    const missatge = codi === 'Profesores'
+        ? 'La sala de professors és només per a professors'
+        : 'No pots entrar a ' + nomAula(codi) + ', no és la teva aula';
+
+    Swal.fire({
+        toast: true,
+        position: 'top',
+        icon: 'warning',
+        title: missatge,
+        timer: 2000,
+        showConfirmButton: false
+    });
 }
 
 // La reunió s'ha tancat (l'ha tancada el creador o s'ha quedat buida)
@@ -77,7 +97,12 @@ onBeforeUnmount(() => {
 
         <div class="contingut">
             <CmpVideotrucada />
-            <cmpPlazaCanvas tipus-mapa="sala" @canvi-aula="canviAula" />
+            <cmpPlazaCanvas
+                tipus-mapa="sala"
+                :aules-permeses="aulesPermeses"
+                @canvi-aula="canviAula"
+                @aula-denegada="avisAulaDenegada"
+            />
             <cmpChatGeneral />
             <cmpUsuarisConnectats />
         </div>

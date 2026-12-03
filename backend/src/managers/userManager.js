@@ -51,6 +51,7 @@ export function registrarUsuario(datos, id) {
         direccio: 'avall',
         enMoviment: false,
         clavePublica: datos.clavePublica,
+        grupo: datos.grupo || null,
         sala: null,
         aula: null,
     };
