@@ -80,3 +80,9 @@ export function moureUsuario(id, dades) {
 
     return usuario;
 }
+
+// Guardar en qué aula está un usuario (null = pasillo)
+export function canviarAula(id, aula) {
+    const usuario = usuarios.find(u => u.id === id);
+    if (usuario) usuario.aula = aula;
+}

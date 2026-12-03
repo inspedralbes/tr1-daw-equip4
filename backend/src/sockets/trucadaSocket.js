@@ -18,12 +18,13 @@ export function configurarTrucada(io) {
 
     io.on('connection', (socket) => {
 
-        // Entrar en la llamada: le decimos quién hay ya dentro
-        socket.on('unir-trucada', () => {
-            const sala = io.sockets.adapter.rooms.get('trucada');
-            const altres = sala ? [...sala] : [];
+        // Entrar en la llamada de un aula: le decimos quién hay ya dentro
+        socket.on('unir-trucada', (nom) => {
+            const trucada = io.sockets.adapter.rooms.get(nom);
+            const altres = trucada ? [...trucada] : [];
 
-            socket.join('trucada');
+            socket.join(nom);
+            socket.data.trucada = nom;   // guardamos en qué llamada está
             socket.emit('usuaris-trucada', altres);
 
             // Si alguien ya está compartiendo, se lo decimos al nuevo

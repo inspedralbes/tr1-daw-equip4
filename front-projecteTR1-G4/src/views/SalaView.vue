@@ -71,12 +71,11 @@ onBeforeUnmount(() => {
 <template>
     <main>
         <h1>{{ nomSala }}</h1>
-        <p>Ets a: <strong>{{ aula ? nomAula(aula) : 'Passadís' }}</strong></p>
         <button @click="tornarAlLobby">Tornar al lobby</button>
         <button v-if="esCreador" class="tancar" @click="tancarReunio">Tancar reunió per a tothom</button>
 
         <div class="contingut">
-            <CmpVideotrucada />
+            <CmpVideotrucada :sala="nomSala" :aula="aula" />
             <cmpPlazaCanvas tipus-mapa="sala" @canvi-aula="canviAula" />
             <cmpChatGeneral />
             <cmpUsuarisConnectats />

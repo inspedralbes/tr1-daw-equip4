@@ -4,7 +4,6 @@ import Swal from 'sweetalert2';
 import { socket } from '@/services/socket';
 import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
-import cmpVideotrucada from '@/components/cmpVideotrucada.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 import { ref } from 'vue';
 import cmpPizarra from '@/components/cmpPizarra.vue';
@@ -125,7 +124,6 @@ async function gestionarAccio(accio) {
         <h1>Pixel Plaza</h1>
 
         <div class="contingut">
-            <cmpVideotrucada />
             <div>
                 <button @click="mostrarPizarra = true">Provar pizarra</button>
                 <div v-show="!mostrarPizarra">
