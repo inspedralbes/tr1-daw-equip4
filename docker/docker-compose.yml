@@ -1,19 +1,31 @@
+# Si no existe docker/.env, se usan los valores de después de ":-"
+# (son los de DESARROLLO). En producción, el docker/.env del VPS los cambia.
+
 services:
   backend:
     build:
       context: ..
       dockerfile: docker/backend/Dockerfile
     environment:
-      NODE_ENV: ${NODE_ENV}
-      PORT: ${PORT}
-      CLIENT_URL: ${CLIENT_URL}
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-3000}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:8080}
+      # Conexión con MySQL ("mysql" es el nombre del servicio de abajo)
+      DB_HOST: mysql
+      DB_NAME: ${MYSQL_DATABASE:-pixelplaza}
+      DB_USER: ${MYSQL_USER:-pixelplaza}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-pixelplaza_dev}
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   frontend:
     build:
       context: ..
       dockerfile: docker/frontend/Dockerfile
     ports:
-      - "8080:80"
+      # Solo accesible desde el propio ordenador (en el VPS, desde Caddy)
+      - "127.0.0.1:8080:80"
     depends_on:
       - backend
 
@@ -24,6 +36,9 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE:-pixelplaza}
       MYSQL_USER: ${MYSQL_USER:-pixelplaza}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-pixelplaza_dev}
+    ports:
+      # Para el backend con "npm run dev". Solo desde el propio ordenador
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./mysql/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
@@ -33,10 +48,12 @@ services:
       timeout: 5s
       retries: 10
 
+  # Solo en desarrollo: se arranca con --profile dev
   adminer:
     image: adminer:4.8.1
+    profiles: ["dev"]
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     depends_on:
       mysql:
         condition: service_healthy
