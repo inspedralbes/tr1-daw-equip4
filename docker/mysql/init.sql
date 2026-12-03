@@ -30,6 +30,7 @@ CREATE TABLE grupos (
 CREATE TABLE usuarios (
   id INT AUTO_INCREMENT PRIMARY KEY,
   usuario VARCHAR(30) NOT NULL UNIQUE,
+  correo VARCHAR(100) NULL UNIQUE,
   contrasena_hash VARCHAR(255) NOT NULL,
   nombre VARCHAR(50) NOT NULL,
   rol ENUM('Alumno', 'Profesor') NOT NULL,
