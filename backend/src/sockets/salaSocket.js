@@ -1,20 +1,34 @@
 import { obtenerUsuarios } from '../managers/userManager.js';
+import { GRUPS, buscarGrup } from '../managers/grupsManager.js';
 
 // Salas fijas del instituto (siempre abiertas)
+// En la ESO cada aula es un grupo (A, B, C, D); en los ciclos, cada aula es un curso
+// (los nombres de las aulas salen de grupsManager.js)
 const SALES = [
-    { nombre: '1r ESO', grup: 'ESO' },
-    { nombre: '2n ESO', grup: 'ESO' },
-    { nombre: '3r ESO', grup: 'ESO' },
-    { nombre: '4t ESO', grup: 'ESO' },
-    { nombre: '1r DAM', grup: 'Cicles Formatius' },
-    { nombre: '2n DAM', grup: 'Cicles Formatius' },
-    { nombre: '1r DAW', grup: 'Cicles Formatius' },
-    { nombre: '2n DAW', grup: 'Cicles Formatius' },
-    { nombre: '1r SMIX', grup: 'Cicles Formatius' },
-    { nombre: '2n SMIX', grup: 'Cicles Formatius' },
-    { nombre: '1r ASIX', grup: 'Cicles Formatius' },
-    { nombre: '2n ASIX', grup: 'Cicles Formatius' }
+    { nombre: '1r ESO', grup: 'ESO', aules: aulesDeSala('1r ESO') },
+    { nombre: '2n ESO', grup: 'ESO', aules: aulesDeSala('2n ESO') },
+    { nombre: '3r ESO', grup: 'ESO', aules: aulesDeSala('3r ESO') },
+    { nombre: '4t ESO', grup: 'ESO', aules: aulesDeSala('4t ESO') },
+    { nombre: 'DAM', grup: 'Cicles Formatius', aules: aulesDeSala('DAM') },
+    { nombre: 'DAW', grup: 'Cicles Formatius', aules: aulesDeSala('DAW') },
+    { nombre: 'SMIX', grup: 'Cicles Formatius', aules: aulesDeSala('SMIX') },
+    { nombre: 'ASIX', grup: 'Cicles Formatius', aules: aulesDeSala('ASIX') }
 ];
+
+// Nom de cada aula d'una sala, a partir dels grups: { Aula_1: '1r DAM', Aula_2: '2n DAM' }
+function aulesDeSala(sala) {
+    const aules = {};
+    GRUPS.filter(g => g.sala === sala).forEach(g => {
+        aules[g.aula] = g.nom;
+    });
+    return aules;
+}
+
+// Aulas comunes a todas las salas
+const AULES_COMUNS = {
+    Profesores: 'Sala de professors',
+    Descanso: 'Zona de descans'
+};
 
 // Reuniones creadas por profes (solo para profes)
 // Siguen abiertas mientras haya alguien dentro; si se quedan vacías, se cierran al cabo de un rato
@@ -23,8 +37,8 @@ let reunions = [];
 // Tiempo que una reunión vacía espera antes de cerrarse (2 minutos)
 const TEMPS_REUNIO_BUIDA = Number(process.env.TEMPS_REUNIO_BUIDA) || 2 * 60 * 1000;
 
-// Aulas que hay dentro de cada sala (las zonas del mapa del instituto)
-const AULES = ['Aula_1', 'Aula_2', 'Profesores', 'Descanso'];
+// Todas las zonas de aula que puede haber en el mapa del instituto
+const AULES = ['Aula_1', 'Aula_2', 'Aula_3', 'Aula_4', 'Profesores', 'Descanso'];
 
 export function configurarSales(io) {
 
@@ -144,6 +158,39 @@ export function configurarSales(io) {
         }
     }
 
+    // ---------- PERMISOS ----------
+
+    // ¿Puede este usuario entrar en esta sala?
+    function potEntrarSala(usuari, nombreSala) {
+        if (esProfe(usuari)) return true;
+
+        const fixa = SALES.find(s => s.nombre === nombreSala);
+        if (!fixa) return false;                    // las reuniones son solo para profes
+
+        const grup = buscarGrup(usuari.grupo);
+        return !!grup && grup.sala === fixa.nombre; // el alumno, solo a la sala de su curso
+    }
+
+    // ¿Puede este usuario entrar en esta aula de su sala actual?
+    function potEntrarAula(usuari, aula) {
+        const fixa = SALES.find(s => s.nombre === usuari.sala);
+
+        // Aula que no se usa en esta sala (p. ej. Aula_3 en DAM): cerrada para todos
+        if (fixa && !fixa.aules[aula] && !AULES_COMUNS[aula]) return false;
+
+        if (esProfe(usuari)) return true;
+        if (aula === 'Profesores') return false;    // solo profes
+        if (aula === 'Descanso') return true;       // todos los de la sala
+
+        const grup = buscarGrup(usuari.grupo);
+        return !!grup && grup.aula === aula;        // el alumno, solo a la de su grupo
+    }
+
+    // Aulas en las que puede entrar (el canvas lo usa para no dejarle pasar)
+    function aulesPermeses(usuari) {
+        return AULES.filter(aula => potEntrarAula(usuari, aula));
+    }
+
     io.on('connection', (socket) => {
 
         // Enviar las salas (cada uno ve las que puede usar)
@@ -212,6 +259,17 @@ export function configurarSales(io) {
                 return;
             }
 
+            if (!potEntrarSala(usuari, datos.nombre)) {
+                const grup = buscarGrup(usuari.grupo);
+                socket.emit('resultado-sala', {
+                    correcto: false,
+                    mensaje: grup
+                        ? 'Només pots entrar a la sala del teu curs (' + grup.sala + ')'
+                        : 'No tens cap grup assignat'
+                });
+                return;
+            }
+
             if (reunio && reunio.privada && reunio.codigo !== datos.codigo) {
                 socket.emit('resultado-sala', { correcto: false, mensaje: 'El código es incorrecto' });
                 return;
@@ -227,6 +285,12 @@ export function configurarSales(io) {
             const usuari = buscarUsuari(socket.id);
             if (!usuari || !usuari.sala || !AULES.includes(datos?.aula)) return;
             if (usuari.aula === datos.aula) return;
+
+            // El servidor también lo comprueba (el front se puede saltar)
+            if (!potEntrarAula(usuari, datos.aula)) {
+                socket.emit('aula-denegada', { aula: datos.aula });
+                return;
+            }
 
             sortirAula(socket, usuari);
             usuari.aula = datos.aula;
@@ -248,10 +312,16 @@ export function configurarSales(io) {
             const usuari = buscarUsuari(socket.id);
             const reunio = usuari ? reunions.find(r => r.nombre === usuari.sala) : null;
 
+            const fixa = usuari ? SALES.find(s => s.nombre === usuari.sala) : null;
+
             socket.emit('info-sala', {
                 nombre: usuari ? usuari.sala : null,
                 esReunio: !!reunio,
-                esCreador: !!reunio && reunio.profeId === socket.id
+                esCreador: !!reunio && reunio.profeId === socket.id,
+                // Nombre de cada aula en esta sala (en las reuniones, Aula 1, Aula 2...)
+                nomsAules: { ...(fixa ? fixa.aules : {}), ...AULES_COMUNS },
+                // Aulas donde puede entrar (las demás, el canvas no le deja pasar)
+                aulesPermeses: usuari ? aulesPermeses(usuari) : []
             });
         });
 

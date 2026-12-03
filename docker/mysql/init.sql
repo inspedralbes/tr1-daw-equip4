@@ -29,7 +29,7 @@ CREATE TABLE grupos (
 
 CREATE TABLE usuarios (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  usuario VARCHAR(30) NOT NULL UNIQUE,
+  correo VARCHAR(100) NOT NULL UNIQUE,
   contrasena_hash VARCHAR(255) NOT NULL,
   nombre VARCHAR(50) NOT NULL,
   rol ENUM('Alumno', 'Profesor') NOT NULL,
@@ -108,15 +108,15 @@ INSERT INTO grupo_asignatura (grupo_id, asignatura_id) VALUES
   (16, 13), (16, 10);
 
 -- Contraseña de desarrollo de todos los usuarios: 1234.
-INSERT INTO usuarios (usuario, contrasena_hash, nombre, rol, avatar, grupo_id) VALUES
-  ('pmartinez', '$2b$10$/pjlz3lhOdcs0qt1nTOGDeD.KfSxjoae1PUXOfrhrcj7H/kVmpWAy', 'Pere', 'Profesor', 'profe_barba', NULL),
-  ('lgarcia', '$2b$10$8bPi8Yt7SbFYkgrKkn.S1O3TduDt/PzNpSgU873JBSafRenVQx15m', 'Laura', 'Profesor', 'profe_polo_blau', NULL),
-  ('jroca', '$2b$10$bSbMIkaADUNAAd0bEooS4OLYKnuYYRx3pagS8Xr/ox7NCeQNf.cEq', 'Jordi', 'Profesor', 'profe_cabell_gris', NULL),
-  ('afont', '$2b$10$GxFouTXsrfhyNyRjLA0z6.UOkbm4I6HlcfQyaIvipu8NtYJZmVj4u', 'Anna', 'Alumno', 'noia_pell_clara', 9),
-  ('mserra', '$2b$10$WCokRQ5aGOH.JmV1uQV.ROeFBYL3GTvlPZoen3gWJ.9N70PYFwq9a', 'Marc', 'Alumno', 'noi_pell_fosca', 10),
-  ('nvidal', '$2b$10$kPqHYWmsY1gvqlBC.RK4ReQMStooHd0gLyWIwYrSZcuc8FmWXW/di', 'Núria', 'Alumno', 'noia_pell_fosca', 13),
-  ('pcasas', '$2b$10$3e62gPnmEdM4bTMfCMjfkOki8b06EvfpVdfIPjjZnYFp6Ec.Lapg6', 'Pau', 'Alumno', 'noi_pell_clara', 1),
-  ('ebosch', '$2b$10$tQNCXAkT4cV99eHbFCRIAeWXNwjWK1hV2CIMVFvYh4f.ptd/mLLvi', 'Eva', 'Alumno', 'noia_pell_clara', 2);
+INSERT INTO usuarios (correo, contrasena_hash, nombre, rol, avatar, grupo_id) VALUES
+  ('pmartinez@inspedralbes.cat', '$2b$10$/pjlz3lhOdcs0qt1nTOGDeD.KfSxjoae1PUXOfrhrcj7H/kVmpWAy', 'Pere', 'Profesor', 'profe_barba', NULL),
+  ('lgarcia@inspedralbes.cat', '$2b$10$8bPi8Yt7SbFYkgrKkn.S1O3TduDt/PzNpSgU873JBSafRenVQx15m', 'Laura', 'Profesor', 'profe_polo_blau', NULL),
+  ('jroca@inspedralbes.cat', '$2b$10$bSbMIkaADUNAAd0bEooS4OLYKnuYYRx3pagS8Xr/ox7NCeQNf.cEq', 'Jordi', 'Profesor', 'profe_cabell_gris', NULL),
+  ('afont@inspedralbes.cat', '$2b$10$GxFouTXsrfhyNyRjLA0z6.UOkbm4I6HlcfQyaIvipu8NtYJZmVj4u', 'Anna', 'Alumno', 'noia_pell_clara', 9),
+  ('mserra@inspedralbes.cat', '$2b$10$WCokRQ5aGOH.JmV1uQV.ROeFBYL3GTvlPZoen3gWJ.9N70PYFwq9a', 'Marc', 'Alumno', 'noi_pell_fosca', 10),
+  ('nvidal@inspedralbes.cat', '$2b$10$kPqHYWmsY1gvqlBC.RK4ReQMStooHd0gLyWIwYrSZcuc8FmWXW/di', 'Núria', 'Alumno', 'noia_pell_fosca', 13),
+  ('pcasas@inspedralbes.cat', '$2b$10$3e62gPnmEdM4bTMfCMjfkOki8b06EvfpVdfIPjjZnYFp6Ec.Lapg6', 'Pau', 'Alumno', 'noi_pell_clara', 1),
+  ('ebosch@inspedralbes.cat', '$2b$10$tQNCXAkT4cV99eHbFCRIAeWXNwjWK1hV2CIMVFvYh4f.ptd/mLLvi', 'Eva', 'Alumno', 'noia_pell_clara', 2);
 
 INSERT INTO horarios (grupo_id, asignatura_id, profesor_id, dia_semana, hora_inicio, hora_fin) VALUES
   (9, 7, 1, 1, '08:00', '10:00'),
