@@ -1,5 +1,6 @@
 let usuarios = [];
 
+
 export function registrarUsuario(datos, id) {
 
     const avatares = [
@@ -49,7 +50,9 @@ export function registrarUsuario(datos, id) {
         y: 150,
         direccio: 'avall',
         enMoviment: false,
-        clavePublica: datos.clavePublica
+        clavePublica: datos.clavePublica,
+        sala: null,
+        aula: null,
     };
 
     usuarios.push(usuario);
