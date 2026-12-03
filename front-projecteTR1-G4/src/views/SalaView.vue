@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
         <button v-if="esCreador" class="tancar" @click="tancarReunio">Tancar reunió per a tothom</button>
 
         <div class="contingut">
-            <CmpVideotrucada />
+            <CmpVideotrucada :sala="nomSala" :aula="aula" />
             <cmpPlazaCanvas tipus-mapa="sala" @canvi-aula="canviAula" />
             <cmpChatGeneral />
             <cmpUsuarisConnectats />

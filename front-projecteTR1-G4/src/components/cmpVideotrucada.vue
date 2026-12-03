@@ -1,8 +1,14 @@
 <script setup>
-import { shallowRef, onUnmounted } from 'vue';
+import { shallowRef, watch, onUnmounted } from 'vue';
 import SimplePeer from 'simple-peer/simplepeer.min.js';
 import { socket } from '@/services/socket';
 import { useDispositivosStore } from '@/stores/dispositivosStore';
+
+// La sala y el aula donde estoy (los pasa SalaView)
+const props = defineProps({
+    sala: String,
+    aula: String
+});
 
 const dispositivos = useDispositivosStore();
 
@@ -25,25 +31,36 @@ function crearPeer(id, iniciador) {
     peers[id] = peer;
 }
 
-// Entrar en la llamada
-async function entrar() {
+// Quitar el vídeo y la conexión de un usuario
+function treureUsuari(id) {
+    if (peers[id]) peers[id].destroy();
+    delete peers[id];
+    videos.value = videos.value.filter(v => v.id !== id);
+}
+
+// Entrar en la llamada del aula
+async function entrar(aula) {
     try {
         await dispositivos.prepararTrucada();
     } catch (error) {
         alert('No se ha encontrado cámara o micrófono.');
         return;
     }
-    socket.emit('unir-trucada');
+    socket.emit('unir-trucada', props.sala + '-' + aula);
 }
 
 // Salir: cerrar las conexiones y apagar la cámara
 function sortir() {
     socket.emit('sortir-trucada');
-    Object.values(peers).forEach(peer => peer.destroy());
-    peers = {};
-    videos.value = [];
+    Object.keys(peers).forEach(treureUsuari);
     dispositivos.sortirTrucada();
 }
+
+// Al cambiar de aula: colgamos y entramos en la nueva (en el pasillo no hay llamada)
+watch(() => props.aula, (novaAula) => {
+    if (dispositivos.enTrucada) sortir();
+    if (novaAula) entrar(novaAula);
+});
 
 // Al entrar, conectamos con los que ya estaban
 socket.on('usuaris-trucada', (ids) => ids.forEach(id => crearPeer(id, true)));
@@ -55,16 +72,21 @@ socket.on('senyal', ({ from, data }) => {
     peers[from].signal(data);
 });
 
-// Dejar de escuchar al salir del lobby
+// Cuando alguien sale de la llamada, quitamos su vídeo
+socket.on('surt-trucada', treureUsuari);
+
+// Al salir de la sala, colgamos y dejamos de escuchar
 onUnmounted(() => {
+    if (dispositivos.enTrucada) sortir();
     socket.off('usuaris-trucada');
     socket.off('senyal');
+    socket.off('surt-trucada');
 });
 </script>
 
 <template>
     <div class="trucada">
-        <button v-if="!dispositivos.enTrucada" @click="entrar">Entrar a la videotrucada</button>
+        <p v-if="!dispositivos.enTrucada">Entra en una aula per parlar per vídeo</p>
 
         <div v-else>
             <div class="videos">
@@ -74,7 +96,6 @@ onUnmounted(() => {
 
             <button @click="dispositivos.activarDesactivarMicro">{{ dispositivos.micro ? 'Silenciar micro' : 'Activar micro' }}</button>
             <button @click="dispositivos.activarDesactivarVideo">{{ dispositivos.camara ? 'Apagar càmera' : 'Encendre càmera' }}</button>
-            <button @click="sortir">Sortir de la trucada</button>
         </div>
     </div>
 </template>
