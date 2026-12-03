@@ -94,24 +94,19 @@ export function configurarSockets(io) {
         });
 
         socket.on('demanar-horari-alumne', async () => {
-            let identificadorUsuariBD = socket.data.identificadorUsuariBD;
-            const horariProva = !identificadorUsuariBD && process.env.NODE_ENV !== 'production';
+            const grup = socket.data.login?.grupo;
 
-            if (horariProva) {
-                identificadorUsuariBD = 4;
-            }
-
-            if (!identificadorUsuariBD) {
+            if (!grup) {
                 socket.emit('resultat-horari', {
                     correcte: false,
-                    missatge: 'El compte encara no està vinculat a la base de dades.'
+                    missatge: 'No tens cap grup assignat.'
                 });
                 return;
             }
 
             try {
-                const resultat = await obtenirHorariAlumne(identificadorUsuariBD);
-                socket.emit('resultat-horari', { correcte: true, ...resultat, prova: horariProva });
+                const resultat = await obtenirHorariAlumne(grup);
+                socket.emit('resultat-horari', { correcte: true, ...resultat });
             } catch (error) {
                 console.error('Error en carregar l’horari de l’alumne:', error);
                 socket.emit('resultat-horari', {

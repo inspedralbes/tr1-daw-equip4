@@ -14,7 +14,6 @@ const classes = ref([]);
 const grup = ref('');
 const estat = ref('carregant');
 const missatge = ref('');
-const horariProva = ref(false);
 
 function rebreHorari(resposta) {
     if (!resposta.correcte) {
@@ -25,7 +24,6 @@ function rebreHorari(resposta) {
 
     classes.value = resposta.classes || [];
     grup.value = resposta.grup || '';
-    horariProva.value = Boolean(resposta.prova);
     estat.value = 'carregat';
     missatge.value = classes.value.length ? '' : 'No hi ha classes planificades.';
 }
@@ -44,7 +42,6 @@ onBeforeUnmount(() => {
     <section>
         <h2>Horari de classes</h2>
         <p v-if="grup">Grup: {{ grup }}</p>
-        <p v-if="horariProva">Compte de prova</p>
         <p v-if="estat === 'carregant'">Carregant l’horari...</p>
         <p v-else-if="estat === 'error'">{{ missatge }}</p>
         <p v-else-if="classes.length === 0">{{ missatge }}</p>

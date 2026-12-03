@@ -11,24 +11,17 @@ const pool = mysql.createPool({
     connectionLimit: 10
 });
 
-export async function obtenirHorariAlumne(identificadorUsuariBD) {
-    const [alumnes] = await pool.execute(
-        `SELECT u.grupo_id, g.nombre AS grup
-         FROM usuarios u
-         LEFT JOIN grupos g ON g.id = u.grupo_id
-         WHERE u.id = ? AND u.rol = 'Alumno'`,
-        [identificadorUsuariBD]
+export async function obtenirHorariAlumne(grup) {
+    const [grups] = await pool.execute(
+        'SELECT id, nombre FROM grupos WHERE nombre = ?',
+        [grup]
     );
 
-    if (alumnes.length === 0) {
+    if (grups.length === 0) {
         return { estat: 'carregat', grup: '', classes: [] };
     }
 
-    const alumne = alumnes[0];
-    if (!alumne.grupo_id) {
-        return { estat: 'carregat', grup: alumne.grup || '', classes: [] };
-    }
-
+    const grupId = grups[0].id;
     const [classes] = await pool.execute(
         `SELECT h.dia_semana AS dia,
                 TIME_FORMAT(h.hora_inicio, '%H:%i') AS horaInici,
@@ -43,12 +36,12 @@ export async function obtenirHorariAlumne(identificadorUsuariBD) {
          INNER JOIN usuarios professor ON professor.id = h.profesor_id
          WHERE h.grupo_id = ?
          ORDER BY h.dia_semana, h.hora_inicio`,
-        [alumne.grupo_id]
+        [grupId]
     );
 
     return {
         estat: 'carregat',
-        grup: alumne.grup,
+        grup: grups[0].nombre,
         classes
     };
 }
