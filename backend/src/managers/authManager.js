@@ -25,8 +25,9 @@ export async function comprobarLogin(correo, contrasena) {
 
     const usuario = usuarios.find(u => u.correo === correo);
 
-    // Mismo mensaje si el correo no existe o si la contraseña está mal
-    if (!usuario || !(await bcrypt.compare(contrasena, usuario.contrasena))) {
+    // Mismo mensaje si el correo no existe, si la contraseña está mal
+    // o si la cuenta es de Google (no tiene contraseña)
+    if (!usuario || !usuario.contrasena || !(await bcrypt.compare(contrasena, usuario.contrasena))) {
         return { correcto: false, mensaje: 'Correu o contrasenya incorrectes' };
     }
 
@@ -52,6 +53,30 @@ export function comprobarCorreo(correo) {
 }
 
 
+// ---------- NOMBRE, ROL Y GRUPO (lo usan los dos registros) ----------
+// Devuelve el mensaje de error, o null si todo está bien
+function validarPersonatge(datos) {
+
+    if (typeof datos.nombre !== 'string' || datos.nombre.trim().length < 2) {
+        return 'Nom no vàlid';
+    }
+
+    // Alumno: grupo válido. Profesor: código correcto.
+    // TODO: antes de la entrega, quitar 'pedralbes2026' y ponerlo solo en el .env
+    if (datos.rol === 'Alumno' && !GRUPOS.includes(datos.grupo)) {
+        return 'Tria el teu grup';
+    }
+    if (datos.rol === 'Profesor' && datos.codi !== (process.env.CODI_PROFE || 'pedralbes2026')) {
+        return 'Codi de professorat incorrecte';
+    }
+    if (datos.rol !== 'Alumno' && datos.rol !== 'Profesor') {
+        return 'Rol no vàlid';
+    }
+
+    return null;
+}
+
+
 // ---------- REGISTRO, PASO 2: crear la cuenta ----------
 export async function registrarCuenta(datos) {
 
@@ -65,24 +90,15 @@ export async function registrarCuenta(datos) {
         return resultadoCorreo;
     }
 
-    // 2. Contraseña y nombre
+    // 2. Contraseña
     if (typeof datos.contrasena !== 'string' || datos.contrasena.length < 8) {
         return { correcto: false, mensaje: 'La contrasenya ha de tenir com a mínim 8 caràcters' };
     }
-    if (typeof datos.nombre !== 'string' || datos.nombre.trim().length < 2) {
-        return { correcto: false, mensaje: 'Nom no vàlid' };
-    }
 
-    // 3. Alumno: grupo válido. Profesor: código correcto.
-    // TODO: antes de la entrega, quitar 'pedralbes2026' y ponerlo solo en el .env
-    if (datos.rol === 'Alumno' && !GRUPOS.includes(datos.grupo)) {
-        return { correcto: false, mensaje: 'Tria el teu grup' };
-    }
-    if (datos.rol === 'Profesor' && datos.codi !== (process.env.CODI_PROFE || 'pedralbes2026')) {
-        return { correcto: false, mensaje: 'Codi de professorat incorrecte' };
-    }
-    if (datos.rol !== 'Alumno' && datos.rol !== 'Profesor') {
-        return { correcto: false, mensaje: 'Rol no vàlid' };
+    // 3. Nombre, rol y grupo o código
+    const error = validarPersonatge(datos);
+    if (error) {
+        return { correcto: false, mensaje: error };
     }
 
     // 4. Guardar con la contraseña cifrada
@@ -96,6 +112,50 @@ export async function registrarCuenta(datos) {
 
     usuarios.push(nuevo);
     console.log(nuevo)
+
+    return {
+        correcto: true,
+        usuario: { correo: nuevo.correo, nombre: nuevo.nombre, rol: nuevo.rol, grupo: nuevo.grupo }
+    };
+}
+
+
+// ---------- GOOGLE ----------
+
+// Datos públicos de un usuario por su correo (o null si no existe)
+export function buscarPorCorreo(correo) {
+    const usuario = usuarios.find(u => u.correo === correo);
+    if (!usuario) return null;
+
+    return { correo: usuario.correo, nombre: usuario.nombre, rol: usuario.rol, grupo: usuario.grupo };
+}
+
+// Crear una cuenta con Google: sin contraseña.
+// "perfil" viene de Google (ya verificado en el servidor), "datos" del formulario
+export function registrarCuentaGoogle(perfil, datos) {
+
+    if (!perfil || !datos) {
+        return { correcto: false, mensaje: 'Falten dades' };
+    }
+
+    if (buscarPorCorreo(perfil.correo)) {
+        return { correcto: false, mensaje: 'Aquest correu ja està registrat' };
+    }
+
+    const error = validarPersonatge(datos);
+    if (error) {
+        return { correcto: false, mensaje: error };
+    }
+
+    const nuevo = {
+        correo: perfil.correo,        // el correo es el de Google, no el que envíe el navegador
+        contrasena: null,             // sin contraseña: solo puede entrar con Google
+        nombre: datos.nombre.trim(),
+        rol: datos.rol,
+        grupo: datos.rol === 'Alumno' ? datos.grupo : null
+    };
+
+    usuarios.push(nuevo);
 
     return {
         correcto: true,

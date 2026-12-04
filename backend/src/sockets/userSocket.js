@@ -10,8 +10,12 @@ import {
     comprobarLogin,
     registrarCuenta,
     comprobarCorreo,
+    buscarPorCorreo,
+    registrarCuentaGoogle,
     GRUPOS
 } from '../managers/authManager.js';
+
+import { verificarTokenGoogle } from '../managers/googleAuth.js';
 
 export function configurarSockets(io) {
 
@@ -43,6 +47,54 @@ export function configurarSockets(io) {
 
             if (resultado.correcto) {
                 socket.data.login = resultado.usuario;
+            }
+
+            socket.emit('resultado-registre-compte', resultado);
+        });
+
+        // Login con Google: el navegador envía el token que le ha dado Google
+        socket.on('login-google', async (datos) => {
+            const verificacion = await verificarTokenGoogle(datos?.credential);
+
+            if (!verificacion.correcto) {
+                socket.emit('resultado-login-google', verificacion);
+                return;
+            }
+
+            const perfil = verificacion.perfil;
+            const usuario = buscarPorCorreo(perfil.correo);
+
+            // Ya tiene cuenta: entra directamente
+            if (usuario) {
+                socket.data.login = usuario;
+                socket.emit('resultado-login-google', { correcto: true, usuario: usuario });
+                return;
+            }
+
+            // Cuenta nueva: guardamos el perfil verificado para el registro
+            // (así el navegador no puede cambiar el correo después)
+            socket.data.googlePendiente = perfil;
+            socket.emit('resultado-login-google', {
+                correcto: true,
+                nuevo: true,
+                correo: perfil.correo,
+                nombre: perfil.nombre
+            });
+        });
+
+        // Registro con Google (al final del paso 2): sin contraseña
+        socket.on('registre-google', (datos) => {
+
+            if (!socket.data.googlePendiente) {
+                socket.emit('resultado-registre-compte', { correcto: false, mensaje: 'Primer inicia sessió amb Google' });
+                return;
+            }
+
+            const resultado = registrarCuentaGoogle(socket.data.googlePendiente, datos);
+
+            if (resultado.correcto) {
+                socket.data.login = resultado.usuario;
+                socket.data.googlePendiente = null;
             }
 
             socket.emit('resultado-registre-compte', resultado);
