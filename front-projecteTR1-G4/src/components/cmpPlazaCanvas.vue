@@ -1,13 +1,14 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import Phaser from "phaser";
-import { Personatge } from "../phaser/Personatge.js";
+import { configuracionsMapes } from "../phaser/configMapes.js";
+import { actualitzarJugadors, moureAltreJugador, colocarEtiqueta } from "../phaser/jugadors.js";
+import { comprovarAula } from "../phaser/aules.js";
 import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
 const emit = defineEmits(["accio", "canvi-aula", "aula-denegada"]);
-let aulaAnterior = null;
 let jocPhaser = null;
 
 const propietats = defineProps({
@@ -22,180 +23,10 @@ const propietats = defineProps({
     }
 });
 
-const configuracionsMapes = {
-    lobby: {
-        nomTileset: "sala",
-        rutaTileset: "/assets/maps/lobby/tileset_sala.png",
-        rutaMapa: "/assets/maps/lobby/sala.json",
-        // "Crear_sala" amagada: ara les sales són fixes (per tornar-la a mostrar, afegir-la aquí)
-        capes: ["Suelo", "Unirse_sala", "Paredes"],
-        capaColisions: "Paredes",
-        capaInteraccions: "Interacciones",
-        colisionsPerObjectes: false,
-        escalaPersonatge: 3
-    },
-    sala: {
-        nomTileset: "escuela",
-        rutaTileset: "/assets/maps/SalaInstitut/tileset_escuela.png",
-        rutaMapa: "/assets/maps/SalaInstitut/escuela.json",
-        capes: ["Fondo"],
-        capaColisions: "Colisiones",
-        capaInteraccions: "Interacciones",
-        colisionsPerObjectes: true,
-        escalaPersonatge: 1.5
-    }
-};
-
 const configuracioMapa = configuracionsMapes[propietats.tipusMapa];
 
 if (!configuracioMapa) {
     throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
-}
-
-// Avatar del registre -> textura de Phaser
-const texturesAvatar = {
-    noi_pell_clara: "chicoClaro",
-    noi_pell_fosca: "chicoOscuro",
-    noia_pell_clara: "chicaClara",
-    noia_pell_fosca: "chicaOscura",
-    profe_barba: "profeBarba",
-    profe_polo_blau: "profePoloBlau",
-    profe_cabell_gris: "profeCabellGris"
-};
-
-// Crea el meu personatge i el dels altres, i esborra els que han marxat
-function actualitzarJugadors(escena, usuaris) {
-    // Només els que són al mateix lloc que jo (lobby = sala null)
-    const jo = usuaris.find(u => u.id === socket.id);
-    const salaMeva = jo ? jo.sala : null;
-    usuaris = usuaris.filter(u => u.sala === salaMeva);
-
-    usuaris.forEach(function (usuari) {
-        const textura = texturesAvatar[usuari.avatar];
-
-        if (usuari.id === socket.id) {
-            if (!escena.personatge) {
-                const posicioInicial = escena.posicioInicial || usuari;
-
-                escena.personatge = new Personatge(
-                    escena,
-                    posicioInicial.x,
-                    posicioInicial.y,
-                    textura,
-                    escena.escalaPersonatge
-                );
-
-                escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
-
-                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
-                    nombre: usuari.nombre,
-                    color: usuari.color,
-                    x: posicioInicial.x,
-                    y: posicioInicial.y
-                });
-
-                if (escena.posicioInicial) {
-                    escena.cameras.main.startFollow(escena.personatge.sprite, true);
-
-                    // Aviso de mi posición inicial para que los demás me vean en la entrada
-                    socket.emit("moure", {
-                        x: posicioInicial.x,
-                        y: posicioInicial.y,
-                        direccio: "avall",
-                        enMoviment: false
-                    });
-                }
-            }
-        } else if (!escena.altresJugadors[usuari.id]) {
-            escena.altresJugadors[usuari.id] = new Personatge(
-                escena,
-                usuari.x,
-                usuari.y,
-                textura,
-                escena.escalaPersonatge
-            );
-
-            escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
-        }
-    });
-
-    Object.keys(escena.altresJugadors).forEach(function (id) {
-        if (!usuaris.some(u => u.id === id)) {
-            escena.altresJugadors[id].sprite.destroy();
-            escena.etiquetes[id].destroy();
-            delete escena.altresJugadors[id];
-            delete escena.etiquetes[id];
-        }
-    });
-}
-
-// Mou un altre jugador i posa la seva animació
-function moureAltreJugador(escena, usuari) {
-    const jugador = escena.altresJugadors[usuari.id];
-    if (!jugador) return;
-
-    escena.tweens.killTweensOf(jugador.sprite);
-    escena.tweens.add({
-        targets: jugador.sprite,
-        x: usuari.x,
-        y: usuari.y,
-        duration: 50
-    });
-
-    if (usuari.enMoviment) {
-        jugador.sprite.anims.play(jugador.textura + "-caminar-" + usuari.direccio, true);
-    } else {
-        jugador.sprite.anims.stop();
-        jugador.sprite.setFrame(jugador.fotogramesAturats[usuari.direccio]);
-    }
-}
-
-// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari
-function crearEtiqueta(escena, usuari) {
-    return escena.add.text(usuari.x, usuari.y, usuari.nombre, {
-        fontSize: "40px",
-        color: usuari.color,
-        backgroundColor: "#333333",
-        padding: { x: 12, y: 4 }
-    }).setOrigin(0.5);
-}
-
-// Mira a quina aula és el personatge i avisa quan canvia
-function comprovarAula(escena) {
-    const sprite = escena.personatge.sprite;
-    const peus = sprite.body.center;
-
-    const zona = escena.zonesAula.find(function (objecte) {
-        return peus.x >= objecte.x && peus.x <= objecte.x + objecte.width &&
-               peus.y >= objecte.y && peus.y <= objecte.y + objecte.height;
-    });
-
-    const aula = zona ? zona.name : null;
-
-    // Aula prohibida: el tornem on era just abans i avisem
-    if (aula && propietats.aulesPermeses && !propietats.aulesPermeses.includes(aula)) {
-        sprite.body.reset(escena.ultimaPosicioPermesa.x, escena.ultimaPosicioPermesa.y);
-
-        // Un avís cada 1,5 s com a molt (si no, sortiria a cada fotograma)
-        if (escena.time.now - escena.ultimAvisAula > 1500) {
-            escena.ultimAvisAula = escena.time.now;
-            emit("aula-denegada", aula);
-        }
-        return;
-    }
-
-    // És un lloc permès: el guardem per si hem de tornar-hi
-    escena.ultimaPosicioPermesa = { x: sprite.x, y: sprite.y };
-
-    if (aula !== aulaAnterior) {
-        aulaAnterior = aula;
-        emit("canvi-aula", aula);
-    }
-}
-
-// Posa el nom a sobre del cap
-function colocarEtiqueta(etiqueta, sprite) {
-    etiqueta.setPosition(sprite.x, sprite.y - sprite.displayHeight / 2 - 10);
 }
 
 onMounted(function muntarJoc() {
@@ -317,6 +148,7 @@ onMounted(function muntarJoc() {
                     // Per tornar enrere si intenta entrar a una aula que no és seva
                     this.ultimaPosicioPermesa = { ...this.posicioInicial };
                     this.ultimAvisAula = -Infinity;
+                    this.aulaAnterior = null;   // aula donde estaba (null = pasillo)
 
                     this.cameras.main.setBounds(
                         0,
@@ -382,7 +214,7 @@ onMounted(function muntarJoc() {
                 this.personatge.actualitzar();
 
                 // A la sala, mirar a quina aula sóc
-                if (this.zonesAula) comprovarAula(this);
+                if (this.zonesAula) comprovarAula(this, propietats.aulesPermeses, emit);
 
                 // Noms a sobre del cap
                 colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
