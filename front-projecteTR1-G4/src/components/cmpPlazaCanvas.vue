@@ -6,6 +6,9 @@ import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
+const mostrarMenuAtajos = ref(false);
+const esProfessor = ref(false);
+
 const emit = defineEmits(["accio", "canvi-aula", "aula-denegada"]);
 let aulaAnterior = null;
 let jocPhaser = null;
@@ -15,19 +18,42 @@ const propietats = defineProps({
         type: String,
         default: "lobby"
     },
-    // Aules on pot entrar (a la sala). null = encara no ho sabem, no es bloqueja res
     aulesPermeses: {
         type: Array,
         default: null
     }
 });
 
+// Mostrar el menú al mantener Shift
+function teclaPulsada(event) {
+    const element = event.target;
+
+    if (
+        event.key === "Shift" &&
+        element.tagName !== "INPUT" &&
+        element.tagName !== "TEXTAREA" &&
+        element.tagName !== "SELECT"
+    ) {
+        mostrarMenuAtajos.value = true;
+    }
+}
+
+// Ocultar el menú al soltar Shift
+function teclaSoltada(event) {
+    if (event.key === "Shift") {
+        mostrarMenuAtajos.value = false;
+    }
+}
+
+function perdreFocus() {
+    mostrarMenuAtajos.value = false;
+}
+
 const configuracionsMapes = {
     lobby: {
         nomTileset: "sala",
         rutaTileset: "/assets/maps/lobby/tileset_sala.png",
         rutaMapa: "/assets/maps/lobby/sala.json",
-        // "Crear_sala" amagada: ara les sales són fixes (per tornar-la a mostrar, afegir-la aquí)
         capes: ["Suelo", "Unirse_sala", "Paredes"],
         capaColisions: "Paredes",
         capaInteraccions: "Interacciones",
@@ -52,7 +78,6 @@ if (!configuracioMapa) {
     throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
 }
 
-// Avatar del registre -> textura de Phaser
 const texturesAvatar = {
     noi_pell_clara: "chicoClaro",
     noi_pell_fosca: "chicoOscuro",
@@ -63,11 +88,13 @@ const texturesAvatar = {
     profe_cabell_gris: "profeCabellGris"
 };
 
-// Crea el meu personatge i el dels altres, i esborra els que han marxat
 function actualitzarJugadors(escena, usuaris) {
-    // Només els que són al mateix lloc que jo (lobby = sala null)
     const jo = usuaris.find(u => u.id === socket.id);
     const salaMeva = jo ? jo.sala : null;
+
+    // Saber si el jugador és professor
+    esProfessor.value = jo?.rol === "Profesor";
+
     usuaris = usuaris.filter(u => u.sala === salaMeva);
 
     usuaris.forEach(function (usuari) {
@@ -97,7 +124,6 @@ function actualitzarJugadors(escena, usuaris) {
                 if (escena.posicioInicial) {
                     escena.cameras.main.startFollow(escena.personatge.sprite, true);
 
-                    // Aviso de mi posición inicial para que los demás me vean en la entrada
                     socket.emit("moure", {
                         x: posicioInicial.x,
                         y: posicioInicial.y,
@@ -129,7 +155,6 @@ function actualitzarJugadors(escena, usuaris) {
     });
 }
 
-// Mou un altre jugador i posa la seva animació
 function moureAltreJugador(escena, usuari) {
     const jugador = escena.altresJugadors[usuari.id];
     if (!jugador) return;
@@ -150,7 +175,6 @@ function moureAltreJugador(escena, usuari) {
     }
 }
 
-// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari
 function crearEtiqueta(escena, usuari) {
     return escena.add.text(usuari.x, usuari.y, usuari.nombre, {
         fontSize: "40px",
@@ -160,7 +184,6 @@ function crearEtiqueta(escena, usuari) {
     }).setOrigin(0.5);
 }
 
-// Mira a quina aula és el personatge i avisa quan canvia
 function comprovarAula(escena) {
     const sprite = escena.personatge.sprite;
     const peus = sprite.body.center;
@@ -172,11 +195,9 @@ function comprovarAula(escena) {
 
     const aula = zona ? zona.name : null;
 
-    // Aula prohibida: el tornem on era just abans i avisem
     if (aula && propietats.aulesPermeses && !propietats.aulesPermeses.includes(aula)) {
         sprite.body.reset(escena.ultimaPosicioPermesa.x, escena.ultimaPosicioPermesa.y);
 
-        // Un avís cada 1,5 s com a molt (si no, sortiria a cada fotograma)
         if (escena.time.now - escena.ultimAvisAula > 1500) {
             escena.ultimAvisAula = escena.time.now;
             emit("aula-denegada", aula);
@@ -184,7 +205,6 @@ function comprovarAula(escena) {
         return;
     }
 
-    // És un lloc permès: el guardem per si hem de tornar-hi
     escena.ultimaPosicioPermesa = { x: sprite.x, y: sprite.y };
 
     if (aula !== aulaAnterior) {
@@ -193,12 +213,15 @@ function comprovarAula(escena) {
     }
 }
 
-// Posa el nom a sobre del cap
 function colocarEtiqueta(etiqueta, sprite) {
     etiqueta.setPosition(sprite.x, sprite.y - sprite.displayHeight / 2 - 10);
 }
 
 onMounted(function muntarJoc() {
+    window.addEventListener("keydown", teclaPulsada);
+    window.addEventListener("keyup", teclaSoltada);
+    window.addEventListener("blur", perdreFocus);
+
     jocPhaser = new Phaser.Game({
         type: Phaser.AUTO,
         width: 800,
@@ -239,7 +262,6 @@ onMounted(function muntarJoc() {
                 configuracioMapa.capes.forEach(function (nomCapa) {
                     const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
 
-                    // Guardem les capes dels botons del lobby per fer-los créixer
                     if (nomCapa === "Crear_sala" || nomCapa === "Unirse_sala") {
                         this.capesBotons[nomCapa.toLowerCase()] = capaMapa;
                     }
@@ -304,7 +326,6 @@ onMounted(function muntarJoc() {
                         throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
                     }
 
-                    // Zones de les aules (objectes "trigger" del mapa)
                     this.zonesAula = objectes.filter(function (objecte) {
                         return objecte.type === "trigger";
                     });
@@ -314,7 +335,6 @@ onMounted(function muntarJoc() {
                         y: puntSpawn.y
                     };
 
-                    // Per tornar enrere si intenta entrar a una aula que no és seva
                     this.ultimaPosicioPermesa = { ...this.posicioInicial };
                     this.ultimAvisAula = -Infinity;
 
@@ -327,10 +347,8 @@ onMounted(function muntarJoc() {
                 }
 
                 objectes.forEach(function (objecte) {
-                    // Només la zona d'unir-se (crear sala està amagada)
                     if (objecte.name !== "unirse_sala") return;
 
-                    // Zona + capa del botó, per fer-lo créixer quan el personatge hi entra
                     escena.zonesBotons.push({
                         objecte: objecte,
                         capa: escena.capesBotons[objecte.name],
@@ -345,11 +363,9 @@ onMounted(function muntarJoc() {
                         objecte.height
                     );
 
-                    // Activamos la zona para que detecte los clics
                     zona.setInteractive();
 
                     zona.on("pointerdown", function (pointer) {
-                        // Només clics fets directament sobre el mapa (no sobre un Swal que el tapa)
                         if (pointer.event.target !== escena.game.canvas) return;
                         if (Swal.isVisible()) return;
 
@@ -357,9 +373,7 @@ onMounted(function muntarJoc() {
                     });
                 });
 
-                // ENTER también abre el formulario de la zona donde está el personaje
                 this.input.keyboard.on("keydown-ENTER", (event) => {
-                    // Si se escribe al chat o hay un diálogo abierto, ENTER no hace nada aquí
                     const etiqueta = event.target.tagName;
 
                     if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || etiqueta === "BUTTON") return;
@@ -369,33 +383,27 @@ onMounted(function muntarJoc() {
                     if (zona) emit("accio", zona.objecte.name);
                 });
 
-                // Llista de jugadors i moviment dels altres
                 socket.on("llista-usuaris", (usuaris) => actualitzarJugadors(this, usuaris));
                 socket.on("usuari-mogut", (usuari) => moureAltreJugador(this, usuari));
                 socket.emit("demanar-usuaris");
             },
 
-            // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
             update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
 
                 this.personatge.actualitzar();
 
-                // A la sala, mirar a quina aula sóc
                 if (this.zonesAula) comprovarAula(this);
 
-                // Noms a sobre del cap
                 colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
 
                 Object.keys(this.altresJugadors).forEach((id) => {
                     colocarEtiqueta(this.etiquetes[id], this.altresJugadors[id].sprite);
                 });
 
-                // Envio la posición mientras me muevo, y una vez más cuando me paro
                 const sprite = this.personatge.sprite;
                 const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
                 const hanPassat50ms = time - this.ultimEnviament >= 50;
                 const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
 
@@ -412,7 +420,6 @@ onMounted(function muntarJoc() {
 
                 this.estavaEnMoviment = enMoviment;
 
-                // El botó creix una mica quan el personatge és dins de la seva zona
                 const peuX = sprite.body.center.x;
                 const peuY = sprite.body.center.y;
 
@@ -448,6 +455,10 @@ onMounted(function muntarJoc() {
 });
 
 onBeforeUnmount(function destruirJoc() {
+    window.removeEventListener("keydown", teclaPulsada);
+    window.removeEventListener("keyup", teclaSoltada);
+    window.removeEventListener("blur", perdreFocus);
+
     socket.off("llista-usuaris");
     socket.off("usuari-mogut");
 
@@ -459,8 +470,82 @@ onBeforeUnmount(function destruirJoc() {
 </script>
 
 <template>
-    <div style="position: relative; display: inline-block;">
+    <div class="contenidor-joc">
         <div ref="contenidorJoc"></div>
 
+        <div v-if="mostrarMenuAtajos" class="menu-atajos">
+            <h3>ATAJOS</h3>
+
+            <div class="atajo">
+                <span>Q</span>
+                <p>Volver al lobby</p>
+            </div>
+
+            <div class="atajo">
+                <span>W</span>
+                <p>Mi aula</p>
+            </div>
+
+            <div class="atajo">
+                <span>E</span>
+                <p>Zona de descanso</p>
+            </div>
+
+            <div v-if="esProfessor" class="atajo">
+                <span>R</span>
+                <p>Sala de profesores</p>
+            </div>
+        </div>
     </div>
 </template>
+
+<style scoped>
+.contenidor-joc {
+    position: relative;
+    display: inline-block;
+}
+
+.menu-atajos {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    width: 190px;
+    padding: 12px;
+    background: rgba(25, 25, 35, 0.95);
+    color: white;
+    border: 1px solid #777;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.menu-atajos h3 {
+    margin: 0 0 10px;
+    text-align: center;
+    font-size: 16px;
+}
+
+.atajo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 7px;
+}
+
+.atajo span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #444;
+    border: 1px solid #aaa;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.atajo p {
+    margin: 0;
+    font-size: 13px;
+}
+</style>
