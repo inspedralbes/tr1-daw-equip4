@@ -48,20 +48,35 @@ Per iniciar el desenvolupament:
 
 ## 4. Desplegament en producció
 
-El projecte està preparat per utilitzar Docker i Docker Compose.
+El projecte utilitza Docker Compose per aixecar el frontend, el backend, MySQL i Adminer.
 
 Ordres principals:
 
 ```bash
-docker compose build
-docker compose up -d
-docker compose ps
+cp docker/.env.example docker/.env
+docker compose --env-file docker/.env -f docker/docker-compose.yml up --build -d
+docker compose --env-file docker/.env -f docker/docker-compose.yml ps
 ```
+
+La base de dades s'inicialitza amb les dades de `docker/mysql/init.sql` quan es crea
+el volum per primera vegada. Adminer està disponible a
+http://localhost:8081. Per connectar-hi, fes servir `mysql` com a servidor i les
+credencials `MYSQL_USER` i `MYSQL_PASSWORD` de `docker/.env`.
+
+Les contrasenyes de l'exemple són només per a desenvolupament; canvia-les abans
+d'utilitzar aquesta configuració en producció.
 
 Per aturar els serveis:
 
 ```bash
-docker compose down
+docker compose --env-file docker/.env -f docker/docker-compose.yml down
+```
+
+`docker compose down` conserva les dades. Per esborrar també la base de dades i
+reinicialitzar-la en el següent inici, executa:
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml down -v
 ```
 
 ## 5. API i comunicació amb el backend

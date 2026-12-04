@@ -1,19 +1,31 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter } from 'vue-router';
 import { socket } from '@/services/socket';
 import Swal from 'sweetalert2';
 import { useDispositivosStore } from '@/stores/dispositivosStore';
+import { generarClaves } from '@/services/cryptoChat';
+import { useClavesStore } from '@/stores/clavesStore';
 
+// Datos que llegan de LoginView (solo uno de los dos tiene valor)
+const props = defineProps({
+    compteNou: { type: Object, default: null },    // registro: { correo, contrasena }
+    usuariLogin: { type: Object, default: null }   // login: { correo, nombre, rol, grupo }
+});
 
 const router = useRouter();
 const dispositivos = useDispositivosStore();
+const clavesStore = useClavesStore();
 
-let nombre = ref('');
-let rol = ref('');
+// true si viene del login (el usuario ya existe)
+const esLogin = computed(() => props.usuariLogin !== null);
+
+let carregant = ref(false);
+let nombre = ref(props.usuariLogin ? props.usuariLogin.nombre : (props.compteNou?.nombre || ''));
+let rol = ref(props.usuariLogin ? props.usuariLogin.rol : '');
+let grupo = ref('');
+let grupos = ref([]);
 let avatar = ref('');
-let camara = ref(false);
-let micro = ref(true);
 let codiProfe = ref('');
 
 let video = ref(null);
@@ -41,7 +53,11 @@ let avatars = computed(() => {
 watch(rol, () => {
     avatar.value = '';
     codiProfe.value = '';
+    grupo.value = '';
 });
+
+// Empezamos a generar las claves en cuanto se abre la pantalla
+const promesaClaves = generarClaves();
 
 // --------------- FUNCIONS --------------
 
@@ -53,6 +69,11 @@ function alertaError(mensaje){
         icon: 'error',
         confirmButtonText: 'Entendido'
     });
+}
+
+// Guardamos la lista de grupos que envía el servidor
+function rebreGrups(llista) {
+    grupos.value = llista;
 }
 
 
@@ -75,17 +96,57 @@ function desactivar_ActivarMicro() {
     dispositivos.activarDesactivarMicro();
 }
 
+// Registro: crea la cuenta en el servidor y espera la respuesta
+function crearCompte() {
+    return new Promise((resolve) => {
+        socket.once('resultado-registre-compte', resolve);
+        if (props.compteNou.google) {
+            socket.emit('registre-google', {
+                nombre: nombre.value,
+                rol: rol.value,
+                grupo: grupo.value,
+                codi: codiProfe.value
+            });
+            return;
+        }
+
+        socket.emit('registre', {
+            correo: props.compteNou.correo,
+            contrasena: props.compteNou.contrasena,
+            nombre: nombre.value,
+            rol: rol.value,
+            grupo: grupo.value,
+            codi: codiProfe.value
+        });
+    });
+}
+
 
 async function enviarRegistro() {
 
-    if (nombre.value.trim() === '' || rol.value === '' || avatar.value === '') {
-        alertaError('Completa el nom, el rol i selecciona un avatar.');
+    if (avatar.value === '') {
+        alertaError('Selecciona un avatar.');
         return;
     }
-    if (rol.value === 'Profesor' && codiProfe.value.trim() === '') {
-        alertaError('Introdueix el codi de professor.');
-        return;
+
+    // Solo en el registro: comprobar los datos del personaje
+    if (!esLogin.value) {
+        if (nombre.value.trim() === '' || rol.value === '') {
+            alertaError('Completa el nom i el rol.');
+            return;
+        }
+        if (rol.value === 'Alumno' && grupo.value === '') {
+            alertaError('Tria el teu grup.');
+            return;
+        }
+        if (rol.value === 'Profesor' && codiProfe.value.trim() === '') {
+            alertaError('Introdueix el codi de professor.');
+            return;
+        }
     }
+
+    //Para cambiar a estado de cargar
+    carregant.value = true;
 
     // Esperar a la conexión
     if (!socket.connected) {
@@ -93,20 +154,34 @@ async function enviarRegistro() {
         await new Promise(resolve => socket.once('connect', resolve));
     }
 
-    // Enviar registro
+    // Registro: primero creamos la cuenta
+    if (!esLogin.value) {
+        const resultadoCompte = await crearCompte();
+
+        if (!resultadoCompte.correcto) {
+            carregant.value = false;
+            alertaError(resultadoCompte.mensaje);
+            return;
+        }
+    }
+
+    // Recogemos las claves (si aún no están, esperamos lo que falte)
+    const claves = await promesaClaves;
+
+    // Entrar al lobby: el nombre y el rol los pone el servidor (del login)
     socket.emit('registrar-usuari', {
-        nombre: nombre.value,
-        rol: rol.value,
         avatar: avatar.value,
-        codi: codiProfe.value
+        clavePublica: claves.clavePublica
     });
 
     // Esperar respuesta
     socket.once('resultado-registre', (resultado) => {
 
         if (resultado.correcto) {
+            clavesStore.guardarClaves(claves);
             router.push('/lobby');
         } else {
+            carregant.value = false;
             alertaError(resultado.mensaje);
         }
 
@@ -114,8 +189,22 @@ async function enviarRegistro() {
 
 }
 
+// Pedimos la lista de grupos para el desplegable
+onMounted(async () => {
+    socket.on('llista-grups', rebreGrups);
+
+    if (!socket.connected) {
+        socket.connect();
+        await new Promise(resolve => socket.once('connect', resolve));
+    }
+
+    socket.emit('demanar-grups');
+});
+
 // Aturem la càmera quan sortim de la pàgina
 onBeforeUnmount(() => {
+    socket.off('llista-grups', rebreGrups);
+
     if (dispositivos.camara) {
         dispositivos.activarDesactivarCamara();
     }
@@ -138,8 +227,19 @@ onBeforeUnmount(() => {
 
             <form @submit.prevent="enviarRegistro">
 
+                <!-- LOGIN: el usuario ya existe -->
+                <div class="camp" v-if="esLogin">
+
+                    <label>Hola, {{ nombre }}!</label>
+                    <p class="info-usuari">
+                        {{ rol === 'Profesor' ? 'Professor' : 'Alumne' }}
+                        <span v-if="usuariLogin.grupo"> · {{ usuariLogin.grupo }}</span>
+                    </p>
+
+                </div>
+
                 <!-- NOM -->
-                <div class="camp">
+                <div class="camp" v-if="!esLogin">
 
                     <label for="nom">Com et dius?</label>
 
@@ -153,7 +253,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- ROL -->
-                <div class="camp">
+                <div class="camp" v-if="!esLogin">
 
                     <label for="rol">Selecciona el teu rol</label>
 
@@ -165,7 +265,20 @@ onBeforeUnmount(() => {
 
                 </div>
 
-                <div class="camp" v-if="rol === 'Profesor'">
+                <!-- GRUP (solo alumnos) -->
+                <div class="camp" v-if="!esLogin && rol === 'Alumno'">
+
+                    <label for="grup">Selecciona el teu grup</label>
+
+                    <select id="grup" v-model="grupo">
+                        <option value="" disabled>Selecciona un grup</option>
+                        <option v-for="g in grupos" :key="g" :value="g">{{ g }}</option>
+                    </select>
+
+                </div>
+
+                <!-- CODI (solo profesores) -->
+                <div class="camp" v-if="!esLogin && rol === 'Profesor'">
 
                     <label for="codi">Codi de Professorat</label>
                     
@@ -256,8 +369,11 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- BOTÓ ENTRAR -->
-                <button type="submit" class="boton-entrar">
-                    Entrar a Pixel Plaza →
+                <button type="submit" class="boton-entrar" :disabled="carregant">
+                    <span v-if="carregant">
+                        <span class="roda"></span> Carregant...
+                    </span>
+                    <span v-else>Entrar a Pixel Plaza →</span>
                 </button>
 
             </form>
@@ -317,6 +433,13 @@ onBeforeUnmount(() => {
 .capcalera p {
     color: #888;
     font-size: 14px;
+}
+
+/* LOGIN */
+.info-usuari {
+    color: #6475d9;
+    font-weight: bold;
+    margin: 0;
 }
 
 /* CAMPS */
@@ -461,6 +584,29 @@ onBeforeUnmount(() => {
 .boton-entrar:hover {
     background: #4d5fc5;
     transform: translateY(-2px);
+}
+
+/* RODA DE CÀRREGA */
+.roda {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 3px solid rgba(255, 255, 255, 0.4);
+    border-top-color: white;
+    border-radius: 50%;
+    vertical-align: middle;
+    margin-right: 8px;
+    animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+    to { transform: rotate(360deg); }
+}
+
+.boton-entrar:disabled {
+    background: #8f9ae3;
+    cursor: wait;
+    transform: none;
 }
 
 </style>
