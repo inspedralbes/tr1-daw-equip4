@@ -32,7 +32,10 @@ const configuracionsMapes = {
         capaColisions: "Paredes",
         capaInteraccions: "Interacciones",
         colisionsPerObjectes: false,
-        escalaPersonatge: 3
+        escalaPersonatge: 3,
+        // Les etiquetes ara es pinten en píxels de pantalla (no escalades per la càmera)
+        midaEtiqueta: "18px",
+        paddingEtiqueta: { x: 6, y: 2 }
     },
     sala: {
         nomTileset: "escuela",
@@ -42,7 +45,9 @@ const configuracionsMapes = {
         capaColisions: "Colisiones",
         capaInteraccions: "Interacciones",
         colisionsPerObjectes: true,
-        escalaPersonatge: 1.5
+        escalaPersonatge: 1.5,
+        midaEtiqueta: "18px",
+        paddingEtiqueta: { x: 6, y: 2 },
     }
 };
 
@@ -87,12 +92,18 @@ function actualitzarJugadors(escena, usuaris) {
 
                 escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
 
+                // El personatge és del món (càmera amb zoom); que la càmera
+                // d'etiquetes no el torni a pintar.
+                escena.cameraEtiquetes.ignore(escena.personatge.sprite);
+
                 escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
                     nombre: usuari.nombre,
                     color: usuari.color,
                     x: posicioInicial.x,
                     y: posicioInicial.y
                 });
+
+                colocarEtiqueta(escena, escena.etiquetes[usuari.id], escena.personatge.sprite);
 
                 if (escena.posicioInicial) {
                     escena.cameras.main.startFollow(escena.personatge.sprite, true);
@@ -115,7 +126,10 @@ function actualitzarJugadors(escena, usuaris) {
                 escena.escalaPersonatge
             );
 
+            escena.cameraEtiquetes.ignore(escena.altresJugadors[usuari.id].sprite);
+
             escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
+            colocarEtiqueta(escena, escena.etiquetes[usuari.id], escena.altresJugadors[usuari.id].sprite);
         }
     });
 
@@ -150,14 +164,21 @@ function moureAltreJugador(escena, usuari) {
     }
 }
 
-// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari
+// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari.
+// L'etiqueta viu en una càmera de pantalla (sense zoom), així que el text es
+// dibuixa 1:1 en píxels reals i no el reescala la càmera del món.
 function crearEtiqueta(escena, usuari) {
-    return escena.add.text(usuari.x, usuari.y, usuari.nombre, {
-        fontSize: "40px",
+    const etiqueta = escena.add.text(0, 0, usuari.nombre, {
+        fontSize: configuracioMapa.midaEtiqueta,
         color: usuari.color,
         backgroundColor: "#333333",
-        padding: { x: 12, y: 4 }
+        padding: configuracioMapa.paddingEtiqueta
     }).setOrigin(0.5);
+
+    // La càmera principal (amb zoom) no ha de pintar l'etiqueta.
+    escena.cameras.main.ignore(etiqueta);
+
+    return etiqueta;
 }
 
 // Mira a quina aula és el personatge i avisa quan canvia
@@ -193,9 +214,32 @@ function comprovarAula(escena) {
     }
 }
 
-// Posa el nom a sobre del cap
-function colocarEtiqueta(etiqueta, sprite) {
-    etiqueta.setPosition(sprite.x, sprite.y - sprite.displayHeight / 2 - 10);
+// Posa el nom a sobre del cap.
+// Converteix la posició del món a píxels de pantalla i l'arrodoneix a enters:
+// així l'etiqueta es mou a salts de píxel (rígida) com el personatge i no
+// s'interpola ni deixa estela.
+function colocarEtiqueta(escena, etiqueta, sprite) {
+    if (!etiqueta) return;
+
+    const camera = escena.cameras.main;
+    const zoom = camera.zoom;
+
+    const x = (sprite.x - camera.worldView.x) * zoom;
+    const y = (sprite.y - camera.worldView.y) * zoom
+        - (sprite.displayHeight / 2 + 10) * zoom;
+
+    etiqueta.setPosition(Math.round(x), Math.round(y));
+}
+
+// Reposiciona totes les etiquetes en píxels de pantalla
+function actualitzarEtiquetesPantalla(escena) {
+    if (escena.personatge) {
+        colocarEtiqueta(escena, escena.etiquetes[socket.id], escena.personatge.sprite);
+    }
+
+    Object.keys(escena.altresJugadors).forEach(function (id) {
+        colocarEtiqueta(escena, escena.etiquetes[id], escena.altresJugadors[id].sprite);
+    });
 }
 
 onMounted(function muntarJoc() {
@@ -357,6 +401,27 @@ onMounted(function muntarJoc() {
                     });
                 });
 
+                // Càmera exclusiva per als noms: sense zoom i sense scroll, així
+                // el text es pinta 1:1 en píxels de pantalla i es pot arrodonir.
+                this.cameraEtiquetes = this.cameras.add(
+                    0,
+                    0,
+                    this.scale.width,
+                    this.scale.height
+                );
+                this.cameraEtiquetes.setName("etiquetes");
+                this.cameraEtiquetes.setZoom(1);
+
+                // Aquesta càmera no ha de pintar res del món (mapa, objectes...).
+                this.cameraEtiquetes.ignore(this.children.list.slice());
+
+                // La càmera calcula la seva posició definitiva just abans de
+                // pintar. Reposicionem les etiquetes en aquell moment perquè
+                // no vagin un fotograma endarrerides respecte del personatge.
+                this.cameras.main.on("followupdate", () => {
+                    actualitzarEtiquetesPantalla(this);
+                });
+
                 // ENTER también abre el formulario de la zona donde está el personaje
                 this.input.keyboard.on("keydown-ENTER", (event) => {
                     // Si se escribe al chat o hay un diálogo abierto, ENTER no hace nada aquí
@@ -384,12 +449,9 @@ onMounted(function muntarJoc() {
                 // A la sala, mirar a quina aula sóc
                 if (this.zonesAula) comprovarAula(this);
 
-                // Noms a sobre del cap
-                colocarEtiqueta(this.etiquetes[socket.id], this.personatge.sprite);
-
-                Object.keys(this.altresJugadors).forEach((id) => {
-                    colocarEtiqueta(this.etiquetes[id], this.altresJugadors[id].sprite);
-                });
+                // Noms a sobre del cap (el lobby no fa follow, així que també
+                // els actualitzem aquí; a la sala ho refina "followupdate").
+                actualitzarEtiquetesPantalla(this);
 
                 // Envio la posición mientras me muevo, y una vez más cuando me paro
                 const sprite = this.personatge.sprite;
