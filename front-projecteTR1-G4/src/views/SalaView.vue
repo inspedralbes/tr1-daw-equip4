@@ -102,7 +102,7 @@ onBeforeUnmount(() => {
                 @canvi-aula="canviAula"
                 @aula-denegada="avisAulaDenegada"
             />
-            <cmpChatGeneral />
+            <cmpChatGeneral :titol="aula ? nomAula(aula) : nomSala" />
             <cmpUsuarisConnectats />
         </div>
     </main>

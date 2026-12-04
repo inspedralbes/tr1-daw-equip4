@@ -3,7 +3,6 @@ import {
     eliminarUsuario,
     obtenerUsuarios,
     moureUsuario,
-    canviarAula,
     estaConectado
 } from '../managers/userManager.js';
 import { obtenirHorariAlumne } from '../managers/horarioManager.js';
@@ -163,16 +162,7 @@ export function configurarSockets(io) {
             }
         });
 
-        // Cuando alguien entra o sale de un aula, guardamos dónde está y avisamos a todos
-        socket.on('entrar-aula', ({ aula }) => {
-            canviarAula(socket.id, aula);
-            io.emit('llista-usuaris', obtenerUsuarios());
-        });
-
-        socket.on('sortir-aula', () => {
-            canviarAula(socket.id, null);
-            io.emit('llista-usuaris', obtenerUsuarios());
-        });
+    
 
         // Desconectar usuario
         socket.on('disconnect', () => {
