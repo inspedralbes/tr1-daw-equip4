@@ -7,6 +7,7 @@ import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 import { ref } from 'vue';
 import cmpPizarra from '@/components/cmpPizarra.vue';
+import cmpHorariAlumne from '@/components/cmpHorariAlumne.vue';
 
 const mostrarPizarra = ref(false);   // PROVISIONAL: para probar la pizarra
 
@@ -124,6 +125,8 @@ async function gestionarAccio(accio) {
         <h1>Pixel Plaza</h1>
 
         <div class="contingut">
+            <CmpVideotrucada :sala="nomSala" :aula="aula" />
+            <cmpHorariAlumne />
             <div>
                 <button @click="mostrarPizarra = true">Provar pizarra</button>
                 <div v-show="!mostrarPizarra">
@@ -132,6 +135,7 @@ async function gestionarAccio(accio) {
                 <cmpPizarra v-if="mostrarPizarra" id-pizarra="prova" @tancar="mostrarPizarra = false" />
             </div>
             <div class="columna-dreta">
+                <cmpVideotrucada />
                 <cmpChatGeneral />
                 <cmpUsuarisConnectats />
             </div>

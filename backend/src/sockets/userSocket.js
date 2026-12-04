@@ -5,6 +5,7 @@ import {
     moureUsuario,
     canviarAula
 } from '../managers/userManager.js';
+import { obtenirHorariAlumne } from '../managers/horarioManager.js';
 
 import {
     comprobarLogin,
@@ -91,6 +92,29 @@ export function configurarSockets(io) {
         // El lobby pide la lista cuando se carga
         socket.on('demanar-usuaris', () => {
             socket.emit('llista-usuaris', obtenerUsuarios());
+        });
+
+        socket.on('demanar-horari-alumne', async () => {
+            const grup = socket.data.login?.grupo;
+
+            if (!grup) {
+                socket.emit('resultat-horari', {
+                    correcte: false,
+                    missatge: 'No tens cap grup assignat.'
+                });
+                return;
+            }
+
+            try {
+                const resultat = await obtenirHorariAlumne(grup);
+                socket.emit('resultat-horari', { correcte: true, ...resultat });
+            } catch (error) {
+                console.error('Error en carregar l’horari de l’alumne:', error);
+                socket.emit('resultat-horari', {
+                    correcte: false,
+                    missatge: 'No s’ha pogut carregar l’horari. Torna-ho a provar més tard.'
+                });
+            }
         });
 
         // Un usuario se ha movido: se avisa al resto

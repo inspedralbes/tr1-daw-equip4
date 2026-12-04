@@ -26,6 +26,7 @@ El projecte es desenvolupa amb Vue 3, Phaser 3, Pinia, Node.js i Socket.IO, i es
 
 - Identificació mitjançant nom i avatar.
 - Lobby amb visualització de sales i usuaris connectats.
+- Horari setmanal de l’alumnat amb assignatures, franges horàries i professorat.
 - Creació i unió a sales.
 - Mapa virtual 2D de l'institut.
 - Moviment i interacció amb avatars.
@@ -43,6 +44,7 @@ El projecte es desenvolupa amb Vue 3, Phaser 3, Pinia, Node.js i Socket.IO, i es
 - Socket.IO
 - WebRTC
 - Simple-Peer
+- MySQL
 - Docker
 - Docker Compose
 

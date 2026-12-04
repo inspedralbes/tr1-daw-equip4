@@ -1,11 +1,8 @@
 import bcrypt from 'bcryptjs';
+import { GRUPS } from './grupsManager.js';
 
 // Grupos que existen (los mismos que en la base de datos)
-export const GRUPOS = [
-    '1r ESO A', '1r ESO B', '2n ESO A', '2n ESO B',
-    '3r ESO A', '3r ESO B', '4t ESO A', '4t ESO B',
-    'DAW1', 'DAW2', 'DAM1', 'DAM2', 'ASIX1', 'ASIX2', 'SMIX1', 'SMIX2'
-];
+export const GRUPOS = GRUPS.map(g => g.codi);
 
 // Usuarios de prueba (contraseña: 1234).
 // PROVISIONAL: cuando conectemos MySQL, esta lista desaparece.
