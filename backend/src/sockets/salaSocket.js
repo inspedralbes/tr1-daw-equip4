@@ -369,6 +369,9 @@ export function configurarSales(io) {
                 nombre: usuari ? usuari.sala : null,
                 esReunio: !!reunio,
                 esCreador: !!reunio && reunio.profeId === socket.id,
+                aulaPropia: usuari && !esProfe(usuari)
+                    ? (buscarGrup(usuari.grupo)?.aula || null)
+                    : null,
                 // Nombre de cada aula en esta sala (en las reuniones, Aula 1, Aula 2...)
                 nomsAules: { ...(fixa ? fixa.aules : {}), ...AULES_COMUNS },
                 // Aulas donde puede entrar (las demás, el canvas no le deja pasar)

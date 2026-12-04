@@ -9,9 +9,15 @@ const contenidorJoc = ref(null);
 const mostrarMenuAtajos = ref(false);
 const esProfessor = ref(false);
 
-const emit = defineEmits(["accio", "canvi-aula", "aula-denegada"]);
+const emit = defineEmits([
+    "accio",
+    "canvi-aula",
+    "aula-denegada",
+    "tornar-lobby"
+]);
 let aulaAnterior = null;
 let jocPhaser = null;
+let escenaActual = null;
 
 const propietats = defineProps({
     tipusMapa: {
@@ -20,6 +26,10 @@ const propietats = defineProps({
     },
     aulesPermeses: {
         type: Array,
+        default: null
+    },
+    aulaPropia: {
+        type: String,
         default: null
     }
 });
@@ -36,6 +46,7 @@ function teclaPulsada(event) {
     ) {
         mostrarMenuAtajos.value = true;
     }
+    usarAtajo(event);
 }
 
 // Ocultar el menú al soltar Shift
@@ -48,7 +59,81 @@ function teclaSoltada(event) {
 function perdreFocus() {
     mostrarMenuAtajos.value = false;
 }
+function usarAtajo(event) {
+    if (!event.shiftKey || event.repeat) return;
 
+    const tecla = event.key.toLowerCase();
+
+    if (propietats.tipusMapa !== "sala") return;
+
+    if (["q", "w", "e", "r"].includes(tecla)) {
+        event.preventDefault();
+    }
+
+    // Shift + Q: volver al lobby
+    if (tecla === "q") {
+        socket.emit("teletransportar", { destino: "lobby" }, (respuesta) => {
+            if (respuesta?.correcto) {
+                emit("tornar-lobby");
+            }
+        });
+        return;
+    }
+
+    let destino = null;
+
+    // Shift + W: ir a mi aula
+    if (tecla === "w") {
+        destino = propietats.aulaPropia;
+    }
+
+    // Shift + E: zona de descanso
+    if (tecla === "e") {
+        destino = "Descanso";
+    }
+
+    // Shift + R: sala de profesores
+    if (tecla === "r" && esProfessor.value) {
+        destino = "Profesores";
+    }
+
+    if (!destino || !escenaActual || !escenaActual.personatge) return;
+
+    teletransportarAula(destino);
+}
+
+function teletransportarAula(destino) {
+    const zona = escenaActual.zonesAula.find(function (objecte) {
+        return objecte.name === destino;
+    });
+
+    if (!zona) {
+        console.warn("No se encontró la zona:", destino);
+        return;
+    }
+
+    const x = zona.x + zona.width / 2;
+    const y = zona.y + zona.height / 2;
+
+    socket.emit("teletransportar", {
+        destino: destino,
+        x: x,
+        y: y
+    }, (respuesta) => {
+        if (!respuesta?.correcto) {
+            emit("aula-denegada", destino);
+            return;
+        }
+
+        const sprite = escenaActual.personatge.sprite;
+        sprite.body.reset(x, y);
+
+        escenaActual.ultimaPosicioPermesa = { x: x, y: y };
+        aulaAnterior = destino;
+
+        emit("canvi-aula", destino);
+    });
+}
 const configuracionsMapes = {
     lobby: {
         nomTileset: "sala",
@@ -250,6 +335,8 @@ onMounted(function muntarJoc() {
             },
 
             create: function crearEscena() {
+                escenaActual = this;
+
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
                 const tilesetSala = mapaSala.addTilesetImage(
                     configuracioMapa.nomTileset,
@@ -307,6 +394,9 @@ onMounted(function muntarJoc() {
                 );
 
                 this.personatge = null;
+                this.teclaShift = this.input.keyboard.addKey(
+                    Phaser.Input.Keyboard.KeyCodes.SHIFT
+                );
                 this.altresJugadors = {};
                 this.etiquetes = {};
                 this.estavaEnMoviment = false;
@@ -391,7 +481,12 @@ onMounted(function muntarJoc() {
             update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
 
-                this.personatge.actualitzar();
+                if (this.teclaShift.isDown) {
+                    this.personatge.sprite.setVelocity(0, 0);
+                    this.personatge.sprite.anims.stop();
+                } else {
+                    this.personatge.actualitzar();
+                }
 
                 if (this.zonesAula) comprovarAula(this);
 
@@ -481,7 +576,7 @@ onBeforeUnmount(function destruirJoc() {
                 <p>Volver al lobby</p>
             </div>
 
-            <div class="atajo">
+            <div v-if="!esProfessor" class="atajo">
                 <span>W</span>
                 <p>Mi aula</p>
             </div>
