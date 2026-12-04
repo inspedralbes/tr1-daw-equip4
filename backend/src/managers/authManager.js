@@ -1,18 +1,12 @@
 import bcrypt from 'bcryptjs';
-import { GRUPS } from './grupsManager.js';
+import { db } from '../db.js';
 
-// Grupos que existen (los mismos que en la base de datos)
-export const GRUPOS = GRUPS.map(g => g.codi);
 
-// Usuarios de prueba (contraseña: 1234).
-// PROVISIONAL: cuando conectemos MySQL, esta lista desaparece.
-const usuarios = [
-    { correo: 'pmartinez@inspedralbes.cat', contrasena: '$2b$10$/pjlz3lhOdcs0qt1nTOGDeD.KfSxjoae1PUXOfrhrcj7H/kVmpWAy', nombre: 'Pere',  rol: 'Profesor', grupo: null },
-    { correo: 'lgarcia@inspedralbes.cat',   contrasena: '$2b$10$8bPi8Yt7SbFYkgrKkn.S1O3TduDt/PzNpSgU873JBSafRenVQx15m', nombre: 'Laura', rol: 'Profesor', grupo: null },
-    { correo: 'jroca@inspedralbes.cat',     contrasena: '$2b$10$bSbMIkaADUNAAd0bEooS4OLYKnuYYRx3pagS8Xr/ox7NCeQNf.cEq', nombre: 'Jordi', rol: 'Profesor', grupo: null },
-    { correo: 'afont@inspedralbes.cat',     contrasena: '$2b$10$GxFouTXsrfhyNyRjLA0z6.UOkbm4I6HlcfQyaIvipu8NtYJZmVj4u', nombre: 'Anna',  rol: 'Alumno',   grupo: 'DAW1' },
-    { correo: 'mserra@inspedralbes.cat',    contrasena: '$2b$10$WCokRQ5aGOH.JmV1uQV.ROeFBYL3GTvlPZoen3gWJ.9N70PYFwq9a', nombre: 'Marc',  rol: 'Alumno',   grupo: 'DAW2' }
-];
+// ---------- GRUPOS PARA EL DESPLEGABLE ----------
+export async function obtenerGrupos() {
+    const [filas] = await db.execute('SELECT nombre FROM grupos ORDER BY id');
+    return filas.map(f => f.nombre);
+}
 
 
 // ---------- INICIAR SESIÓN ----------
@@ -23,28 +17,43 @@ export async function comprobarLogin(correo, contrasena) {
         return { correcto: false, mensaje: 'Correu o contrasenya incorrectes' };
     }
 
-    const usuario = usuarios.find(u => u.correo === correo);
+    // Buscamos el usuario y el nombre de su grupo
+    const [filas] = await db.execute(
+        `SELECT u.correo, u.contrasena_hash, u.nombre, u.rol, u.avatar, g.nombre AS grupo
+         FROM usuarios u
+         LEFT JOIN grupos g ON g.id = u.grupo_id
+         WHERE u.correo = ?`,
+        [correo]
+    );
+    const usuario = filas[0];
 
     // Mismo mensaje si el correo no existe o si la contraseña está mal
-    if (!usuario || !(await bcrypt.compare(contrasena, usuario.contrasena))) {
+    if (!usuario || !(await bcrypt.compare(contrasena, usuario.contrasena_hash))) {
         return { correcto: false, mensaje: 'Correu o contrasenya incorrectes' };
     }
 
     return {
         correcto: true,
-        usuario: { correo: usuario.correo, nombre: usuario.nombre, rol: usuario.rol, grupo: usuario.grupo }
+        usuario: {
+            correo: usuario.correo,
+            nombre: usuario.nombre,
+            rol: usuario.rol,
+            grupo: usuario.grupo,
+            avatar: usuario.avatar
+        }
     };
 }
 
 
 // ---------- REGISTRO, PASO 1: ¿el correo se puede usar? ----------
-export function comprobarCorreo(correo) {
+export async function comprobarCorreo(correo) {
 
     if (typeof correo !== 'string' || !correo.includes('@')) {
         return { correcto: false, mensaje: 'El correu no és vàlid' };
     }
 
-    if (usuarios.some(u => u.correo === correo)) {
+    const [filas] = await db.execute('SELECT id FROM usuarios WHERE correo = ?', [correo]);
+    if (filas.length > 0) {
         return { correcto: false, mensaje: 'Aquest correu ja està registrat' };
     }
 
@@ -60,7 +69,7 @@ export async function registrarCuenta(datos) {
     }
 
     // 1. El correo (otra vez, por si alguien lo ha cogido mientras tanto)
-    const resultadoCorreo = comprobarCorreo(datos.correo);
+    const resultadoCorreo = await comprobarCorreo(datos.correo);
     if (!resultadoCorreo.correcto) {
         return resultadoCorreo;
     }
@@ -73,32 +82,55 @@ export async function registrarCuenta(datos) {
         return { correcto: false, mensaje: 'Nom no vàlid' };
     }
 
-    // 3. Alumno: grupo válido. Profesor: código correcto.
+    // 3. Rol. Profesor: código correcto. Alumno: un grupo que exista en la base de datos.
     // TODO: antes de la entrega, quitar 'pedralbes2026' y ponerlo solo en el .env
-    if (datos.rol === 'Alumno' && !GRUPOS.includes(datos.grupo)) {
-        return { correcto: false, mensaje: 'Tria el teu grup' };
+    if (datos.rol !== 'Alumno' && datos.rol !== 'Profesor') {
+        return { correcto: false, mensaje: 'Rol no vàlid' };
     }
     if (datos.rol === 'Profesor' && datos.codi !== (process.env.CODI_PROFE || 'pedralbes2026')) {
         return { correcto: false, mensaje: 'Codi de professorat incorrecte' };
     }
-    if (datos.rol !== 'Alumno' && datos.rol !== 'Profesor') {
-        return { correcto: false, mensaje: 'Rol no vàlid' };
+
+    let grupoId = null;
+    if (datos.rol === 'Alumno') {
+        const [grupos] = await db.execute('SELECT id FROM grupos WHERE nombre = ?', [datos.grupo ?? '']);
+        if (grupos.length === 0) {
+            return { correcto: false, mensaje: 'Tria el teu grup' };
+        }
+        grupoId = grupos[0].id;
     }
 
     // 4. Guardar con la contraseña cifrada
-    const nuevo = {
-        correo: datos.correo,
-        contrasena: await bcrypt.hash(datos.contrasena, 10),
-        nombre: datos.nombre.trim(),
-        rol: datos.rol,
-        grupo: datos.rol === 'Alumno' ? datos.grupo : null
-    };
+    const hash = await bcrypt.hash(datos.contrasena, 10);
+    const nombre = datos.nombre.trim();
 
-    usuarios.push(nuevo);
-    console.log(nuevo)
+    try {
+        await db.execute(
+            'INSERT INTO usuarios (correo, contrasena_hash, nombre, rol, grupo_id) VALUES (?, ?, ?, ?, ?)',
+            [datos.correo, hash, nombre, datos.rol, grupoId]
+        );
+    } catch (error) {
+        // Dos registros con el mismo correo a la vez: la base de datos no deja el segundo
+        if (error.code === 'ER_DUP_ENTRY') {
+            return { correcto: false, mensaje: 'Aquest correu ja està registrat' };
+        }
+        throw error;
+    }
 
     return {
         correcto: true,
-        usuario: { correo: nuevo.correo, nombre: nuevo.nombre, rol: nuevo.rol, grupo: nuevo.grupo }
+        usuario: {
+            correo: datos.correo,
+            nombre,
+            rol: datos.rol,
+            grupo: datos.rol === 'Alumno' ? datos.grupo : null
+        }
     };
+}
+
+
+// ---------- GUARDAR EL AVATAR ELEGIDO ----------
+// Se llama al entrar al lobby; así la próxima vez sale ya seleccionado
+export async function guardarAvatar(correo, avatar) {
+    await db.execute('UPDATE usuarios SET avatar = ? WHERE correo = ?', [avatar, correo]);
 }
