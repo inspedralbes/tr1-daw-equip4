@@ -1,6 +1,6 @@
 <script setup>
-import { ref } from 'vue';
 import { socket } from '@/services/socket';
+import { ref, onMounted, nextTick } from 'vue';
 
 // Avisos a LoginView:
 //  - compte-preparat: registro, paso 1 hecho (falta crear el personaje)
@@ -16,12 +16,16 @@ let repetirContrasena = ref('');
 let error = ref('');
 let carregant = ref(false);
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+let botoGoogle = ref(null);   
+
 function tornar() {
     registrar.value = false;
     iniciarSesion.value = false;
     contrasena.value = '';
     repetirContrasena.value = '';
     error.value = '';
+    pintarBotoGoogle();
 }
 
 // Conecta con el servidor si todavía no lo está
@@ -69,6 +73,88 @@ async function enviarRegistro() {
 
     socket.emit('comprovar-correu', correo.value.trim().toLowerCase());
 }
+
+// ---------- GOOGLE ----------
+
+// Carrega el script de Google (només un cop)
+function carregarScriptGoogle() {
+    return new Promise((resolve, reject) => {
+        if (window.google?.accounts?.id) {
+            resolve();
+            return;
+        }
+
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.appendChild(script);
+    });
+}
+
+// Pinta el botó "Continuar amb Google" dins del <div ref="botoGoogle">
+async function pintarBotoGoogle() {
+    if (!GOOGLE_CLIENT_ID) return;      // sense Client ID no es mostra
+
+    await nextTick();                   // esperem que el <div> existeixi
+    if (!botoGoogle.value || !window.google?.accounts?.id) return;
+
+    window.google.accounts.id.renderButton(botoGoogle.value, {
+        theme: 'outline',
+        size: 'large',
+        text: 'continue_with',
+        shape: 'pill',
+        width: 300
+    });
+}
+
+// Google ens dona un token: l'enviem al servidor perquè el comprovi
+async function rebreCredencialGoogle(resposta) {
+    error.value = '';
+    carregant.value = true;
+    await conectar();
+
+    socket.once('resultado-login-google', (resultado) => {
+        carregant.value = false;
+
+        if (!resultado.correcto) {
+            error.value = resultado.mensaje;
+            return;
+        }
+
+        if (resultado.nuevo) {
+            // Compte nou: anem a crear el personatge (sense contrasenya)
+            emit('compte-preparat', {
+                correo: resultado.correo,
+                nombre: resultado.nombre,
+                google: true
+            });
+        } else {
+            // Ja tenia compte: entra directament
+            emit('sessio-iniciada', resultado.usuario);
+        }
+    });
+
+    socket.emit('login-google', { credential: resposta.credential });
+}
+
+onMounted(async () => {
+    if (!GOOGLE_CLIENT_ID) return;
+
+    try {
+        await carregarScriptGoogle();
+
+        window.google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: rebreCredencialGoogle
+        });
+
+        pintarBotoGoogle();
+    } catch (e) {
+        console.error("No s'ha pogut carregar el login de Google", e);
+    }
+});
 
 // ---------- INICIAR SESIÓN ----------
 async function enviarLogin() {
@@ -118,6 +204,13 @@ async function enviarLogin() {
             <div v-if="registrar === false && iniciarSesion === false" class="opcions">
                 <button class="boton-entrar" @click="iniciarSesion = true">Iniciar sessió</button>
                 <button class="boton-secundari" @click="registrar = true">Registrar-se</button>
+                 <template v-if="GOOGLE_CLIENT_ID">
+                    <div class="separador"><span>o</span></div>
+                    <div ref="botoGoogle" class="boto-google"></div>
+                </template>
+
+                <p v-if="carregant" class="info">Comprovant el compte de Google...</p>
+                <p v-if="error" class="error">{{ error }}</p>
             </div>
 
             <!-- Registrarse: paso 1 -->
@@ -233,6 +326,36 @@ async function enviarLogin() {
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+
+/* GOOGLE */
+.separador {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #aaa;
+    font-size: 13px;
+    margin: 4px 0;
+}
+
+.separador::before,
+.separador::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: #e4e6f0;
+}
+
+.boto-google {
+    display: flex;
+    justify-content: center;
+}
+
+.info {
+    text-align: center;
+    color: #6475d9;
+    font-size: 14px;
+    margin: 0;
 }
 
 /* CAMPS */

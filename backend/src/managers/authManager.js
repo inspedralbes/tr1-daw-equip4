@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { db } from '../db.js';
 
 
@@ -133,4 +134,47 @@ export async function registrarCuenta(datos) {
 // Se llama al entrar al lobby; así la próxima vez sale ya seleccionado
 export async function guardarAvatar(correo, avatar) {
     await db.execute('UPDATE usuarios SET avatar = ? WHERE correo = ?', [avatar, correo]);
+}
+
+
+// ---------- GOOGLE ----------
+
+// Datos de un usuario por su correo (o null si no existe)
+export async function buscarPorCorreo(correo) {
+    const [filas] = await db.execute(
+        `SELECT u.correo, u.nombre, u.rol, u.avatar, g.nombre AS grupo
+         FROM usuarios u
+         LEFT JOIN grupos g ON g.id = u.grupo_id
+         WHERE u.correo = ?`,
+        [correo]
+    );
+    const usuario = filas[0];
+    if (!usuario) return null;
+
+    return {
+        correo: usuario.correo,
+        nombre: usuario.nombre,
+        rol: usuario.rol,
+        grupo: usuario.grupo,
+        avatar: usuario.avatar
+    };
+}
+
+// Crear una cuenta con Google.
+// "perfil" viene de Google (ya verificado en el servidor), "datos" del formulario.
+// Reutilizamos registrarCuenta (mismas comprobaciones y mismo INSERT) con una
+// contraseña aleatoria que nadie conoce: así la cuenta solo puede entrar con Google.
+export async function registrarCuentaGoogle(perfil, datos) {
+
+    if (!perfil || !datos) {
+        return { correcto: false, mensaje: 'Falten dades' };
+    }
+
+    const contrasenaAleatoria = crypto.randomBytes(32).toString('hex');
+
+    return registrarCuenta({
+        ...datos,
+        correo: perfil.correo,           // el correo es el de Google, no el del navegador
+        contrasena: contrasenaAleatoria
+    });
 }

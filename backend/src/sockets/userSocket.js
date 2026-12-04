@@ -12,8 +12,12 @@ import {
     registrarCuenta,
     comprobarCorreo,
     obtenerGrupos,
-    guardarAvatar
+    guardarAvatar,
+    buscarPorCorreo,
+    registrarCuentaGoogle
 } from '../managers/authManager.js';
+
+import { verificarTokenGoogle } from '../managers/googleAuth.js';
 
 // Respuesta cuando falla la base de datos (así el servidor no se cae)
 const ERROR_SERVIDOR = { correcto: false, mensaje: 'Error del servidor. Torna-ho a provar més tard.' };
@@ -70,6 +74,71 @@ export function configurarSockets(io) {
                 socket.emit('resultado-registre-compte', resultado);
             } catch (error) {
                 console.error('Error en el registre:', error);
+                socket.emit('resultado-registre-compte', ERROR_SERVIDOR);
+            }
+        });
+
+        // Login con Google: el navegador envía el token que le ha dado Google
+        socket.on('login-google', async (datos) => {
+            try {
+                const verificacion = await verificarTokenGoogle(datos?.credential);
+
+                if (!verificacion.correcto) {
+                    socket.emit('resultado-login-google', verificacion);
+                    return;
+                }
+
+                const perfil = verificacion.perfil;
+                const usuario = await buscarPorCorreo(perfil.correo);
+
+                // Ya tiene cuenta: entra directamente
+                if (usuario) {
+
+                    // La misma cuenta no puede entrar dos veces (igual que el login normal)
+                    if (estaConectado(usuario.correo)) {
+                        socket.emit('resultado-login-google', { correcto: false, mensaje: 'Aquest compte ja està connectat' });
+                        return;
+                    }
+
+                    socket.data.login = usuario;
+                    socket.emit('resultado-login-google', { correcto: true, usuario: usuario });
+                    return;
+                }
+
+                // Cuenta nueva: guardamos el perfil verificado para el registro
+                // (así el navegador no puede cambiar el correo después)
+                socket.data.googlePendiente = perfil;
+                socket.emit('resultado-login-google', {
+                    correcto: true,
+                    nuevo: true,
+                    correo: perfil.correo,
+                    nombre: perfil.nombre
+                });
+            } catch (error) {
+                console.error('Error en el login amb Google:', error);
+                socket.emit('resultado-login-google', ERROR_SERVIDOR);
+            }
+        });
+
+        // Registro con Google (al final del paso 2): sin contraseña
+        socket.on('registre-google', async (datos) => {
+
+            if (!socket.data.googlePendiente) {
+                socket.emit('resultado-registre-compte', { correcto: false, mensaje: 'Primer inicia sessió amb Google' });
+                return;
+            }
+
+            try {
+                const resultado = await registrarCuentaGoogle(socket.data.googlePendiente, datos);
+
+                if (resultado.correcto) {
+                    socket.data.login = resultado.usuario;
+                    socket.data.googlePendiente = null;
+                }
+
+                socket.emit('resultado-registre-compte', resultado);
+            } catch (error) {
+                console.error('Error en el registre amb Google:', error);
                 socket.emit('resultado-registre-compte', ERROR_SERVIDOR);
             }
         });
