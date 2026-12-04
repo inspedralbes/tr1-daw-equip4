@@ -6,6 +6,7 @@ services:
     build:
       context: ..
       dockerfile: docker/backend/Dockerfile
+    restart: unless-stopped
     environment:
       NODE_ENV: ${NODE_ENV:-development}
       PORT: ${PORT:-3000}
@@ -15,6 +16,11 @@ services:
       DB_NAME: ${MYSQL_DATABASE:-pixelplaza}
       DB_USER: ${MYSQL_USER:-pixelplaza}
       DB_PASSWORD: ${MYSQL_PASSWORD:-pixelplaza_dev}
+      # Codi per registrar-se com a professor (en producció, un de nou al .env)
+      CODI_PROFE: ${CODI_PROFE:-pedralbes2026}
+      # Login amb Google (buit = el botó no surt)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_DOMINI: ${GOOGLE_DOMINI:-}
     depends_on:
       mysql:
         condition: service_healthy
@@ -23,6 +29,10 @@ services:
     build:
       context: ..
       dockerfile: docker/frontend/Dockerfile
+      args:
+        # Vite el necessita en compilar (npm run build), no en arrencar
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
     ports:
       # Solo accesible desde el propio ordenador (en el VPS, desde Caddy)
       - "127.0.0.1:8080:80"
@@ -31,6 +41,7 @@ services:
 
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     ports:
       - "127.0.0.1:3306:3306"
     environment:

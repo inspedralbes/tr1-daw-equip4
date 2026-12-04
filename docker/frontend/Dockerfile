@@ -9,6 +9,10 @@ RUN npm ci
 
 COPY front-projecteTR1-G4/ ./
 
+# Variables que Vite necessita en compilar (les passa el docker-compose)
+ARG VITE_GOOGLE_CLIENT_ID
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
+
 RUN npm run build
 
 
