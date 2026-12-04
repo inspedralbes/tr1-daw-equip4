@@ -117,11 +117,17 @@ export function configurarSockets(io) {
             }
         });
 
-        // Un usuario se ha movido: se avisa al resto
+                // Un usuario se ha movido: se avisa al resto (solo la posición)
         socket.on('moure', (dades) => {
             const usuario = moureUsuario(socket.id, dades);
             if (usuario) {
-                socket.broadcast.emit('usuari-mogut', usuario);
+                socket.broadcast.emit('usuari-mogut', {
+                    id: socket.id,
+                    x: usuario.x,
+                    y: usuario.y,
+                    direccio: dades.direccio,
+                    enMoviment: dades.enMoviment
+                });
             }
         });
 
