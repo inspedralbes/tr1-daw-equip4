@@ -307,6 +307,57 @@ export function configurarSales(io) {
             enviarUsuaris();
         });
 
+        // Teletransportarse usando los atajos
+        socket.on('teletransportar', (datos, responder) => {
+            const usuari = buscarUsuari(socket.id);
+
+            function respuesta(resultado) {
+                if (typeof responder === 'function') responder(resultado);
+            }
+
+            if (!usuari) {
+                respuesta({ correcto: false });
+                return;
+            }
+
+            // Volver al lobby
+            if (datos?.destino === 'lobby') {
+                sortirSala(socket, usuari);
+                enviarUsuaris();
+                respuesta({ correcto: true, destino: 'lobby' });
+                return;
+            }
+
+            // Teletransportarse a un aula
+            const destino = datos?.destino;
+
+            if (!usuari.sala || !AULES.includes(destino)) {
+                respuesta({ correcto: false });
+                return;
+            }
+
+            if (!potEntrarAula(usuari, destino)) {
+                respuesta({ correcto: false });
+                return;
+            }
+
+            if (!Number.isFinite(datos.x) || !Number.isFinite(datos.y)) {
+                respuesta({ correcto: false });
+                return;
+            }
+
+            sortirAula(socket, usuari);
+
+            usuari.aula = destino;
+            usuari.x = datos.x;
+            usuari.y = datos.y;
+
+            socket.join(roomAula(usuari));
+
+            enviarUsuaris();
+            respuesta({ correcto: true, destino });
+        });
+
         // Info de la sala actual (para saber si soy el creador de la reunión)
         socket.on('demanar-info-sala', () => {
             const usuari = buscarUsuari(socket.id);
@@ -318,6 +369,9 @@ export function configurarSales(io) {
                 nombre: usuari ? usuari.sala : null,
                 esReunio: !!reunio,
                 esCreador: !!reunio && reunio.profeId === socket.id,
+                aulaPropia: usuari && !esProfe(usuari)
+                    ? (buscarGrup(usuari.grupo)?.aula || null)
+                    : null,
                 // Nombre de cada aula en esta sala (en las reuniones, Aula 1, Aula 2...)
                 nomsAules: { ...(fixa ? fixa.aules : {}), ...AULES_COMUNS },
                 // Aulas donde puede entrar (las demás, el canvas no le deja pasar)
