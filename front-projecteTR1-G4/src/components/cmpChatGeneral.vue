@@ -19,10 +19,20 @@ let inputXat = ref(null);   // el cuadro de texto del chat
 // Yo, dentro de la lista de usuarios
 let jo = computed(() => usuaris.value.find(u => u.id === socket.id));
 
-// Los que están en el mismo sitio que yo (misma sala y misma aula)
+// Los que pueden leer lo que escribo (los mismos a los que lo envía el servidor)
 let alMateixLloc = computed(() => {
     if (!jo.value) return [];
-    return usuaris.value.filter(u => u.sala === jo.value.sala && u.aula === jo.value.aula);
+
+    if (jo.value.aula) {
+        // En un aula: los de mi aula
+        return usuaris.value.filter(u => u.sala === jo.value.sala && u.aula === jo.value.aula);
+    } else if (jo.value.sala) {
+        // En el pasillo: toda mi sala
+        return usuaris.value.filter(u => u.sala === jo.value.sala);
+    } else {
+        // En el lobby: los que no están en ninguna sala
+        return usuaris.value.filter(u => u.sala === null);
+    }
 });
 
 // Si cambio de sitio, empiezo con el chat vacío
