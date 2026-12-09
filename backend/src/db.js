@@ -8,7 +8,7 @@ export const db = mysql.createPool({
     user: process.env.DB_USER || 'pixelplaza',
     password: process.env.DB_PASSWORD || 'pixelplaza_dev',
     database: process.env.DB_NAME || 'pixelplaza',
-    allowPublicKeyRetrieval: process.env.NODE_ENV !== 'production',
+    allowPublicKeyRetrieval: true,
     waitForConnections: true,
     connectionLimit: 10
 });
