@@ -7,7 +7,9 @@ import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import CmpVideotrucada from '@/components/cmpVideotrucada.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
+import cmpPizarra from '@/components/cmpPizarra.vue';
 
+const mostrarPizarra = ref(false);
 const route = useRoute();
 const router = useRouter();
 
@@ -110,6 +112,11 @@ onBeforeUnmount(() => {
                 @canvi-aula="canviAula"
                 @aula-denegada="avisAulaDenegada"
                 @tornar-lobby="atajoTornarLobby"
+            />
+            <cmpPizarra
+                v-if="aula"
+                :key="nomSala + ':' + aula"
+                :id-pizarra="nomSala + ':' + aula"
             />
             <cmpChatGeneral :titol="aula ? nomAula(aula) : nomSala" />
             <cmpUsuarisConnectats />

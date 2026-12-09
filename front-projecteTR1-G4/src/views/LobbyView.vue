@@ -6,7 +6,6 @@ import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 import { ref } from 'vue';
-import cmpPizarra from '@/components/cmpPizarra.vue';
 import cmpHorariAlumne from '@/components/cmpHorariAlumne.vue';
 
 const mostrarPizarra = ref(false);   // PROVISIONAL: para probar la pizarra
@@ -127,14 +126,6 @@ async function gestionarAccio(accio) {
         <div class="contingut">
 
             <cmpHorariAlumne />
-
-            <div>
-                <button @click="mostrarPizarra = true">Provar pizarra</button>
-                <div v-show="!mostrarPizarra">
-                    <cmpPlazaCanvas @accio="gestionarAccio" />
-                </div>
-                <cmpPizarra v-if="mostrarPizarra" id-pizarra="prova" @tancar="mostrarPizarra = false" />
-            </div>
             <div class="columna-dreta">
                 <cmpVideotrucada />
                 <cmpChatGeneral />
