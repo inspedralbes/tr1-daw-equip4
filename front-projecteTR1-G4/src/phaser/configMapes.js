@@ -9,7 +9,9 @@ export const configuracionsMapes = {
         capaColisions: "Paredes",
         capaInteraccions: "Interacciones",
         colisionsPerObjectes: false,
-        escalaPersonatge: 3
+        escalaPersonatge: 3,
+        midaEtiqueta: "18px",
+        paddingEtiqueta: { x: 6, y: 2 }
     },
     sala: {
         nomTileset: "escuela",
@@ -19,7 +21,9 @@ export const configuracionsMapes = {
         capaColisions: "Colisiones",
         capaInteraccions: "Interacciones",
         colisionsPerObjectes: true,
-        escalaPersonatge: 1.5
+        escalaPersonatge: 1.5,
+        midaEtiqueta: "18px",
+        paddingEtiqueta: { x: 6, y: 2 }
     }
 };
 
