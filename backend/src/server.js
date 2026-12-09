@@ -46,15 +46,6 @@ app.get('/health', (req, res) => {
     });
 });
 
-// Detectar conexiones de usuarios
-io.on('connection', (socket) => {
-    console.log('Usuario conectado:', socket.id);
-
-    socket.on('disconnect', () => {
-        console.log('Usuario desconectado:', socket.id);
-    });
-});
-
 // Iniciar servidor
 const PORT = process.env.PORT || 3000;
 
