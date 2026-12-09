@@ -149,6 +149,7 @@ function teletransportarAula(destino) {
     });
 }
 
+// Actualitza les etiquetes en píxels de pantalla.
 // Reposiciona totes les etiquetes en píxels de pantalla
 function actualitzarEtiquetesPantalla(escena) {
     if (escena.personatge) {
