@@ -1,5 +1,9 @@
 let usuarios = [];
 
+// Correo de cada usuario conectado: { id, correo }
+// Va aparte para no enviar los correos a todos con la lista de usuarios
+let correos = [];
+
 
 export function registrarUsuario(datos, id) {
 
@@ -26,9 +30,9 @@ export function registrarUsuario(datos, id) {
         return { correcto: false, mensaje: 'Avatar no válido' };
     }
 
-    // Comprobar nombre repetido
-    if (usuarios.some(u => u.nombre.toLowerCase() === datos.nombre.trim().toLowerCase())) {
-        return { correcto: false, mensaje: 'Nombre ya registrado' };
+    // La misma cuenta no puede estar conectada dos veces (por ejemplo, en dos pestañas)
+    if (estaConectado(datos.correo)) {
+        return { correcto: false, mensaje: 'Aquest compte ja està connectat' };
     }
 
     //Comprobar si tiene clave publica
@@ -57,12 +61,19 @@ export function registrarUsuario(datos, id) {
     };
 
     usuarios.push(usuario);
+    correos.push({ id: id, correo: datos.correo });
 
     return { correcto: true, usuario };
 }
 
+// ¿Esta cuenta ya está dentro del juego?
+export function estaConectado(correo) {
+    return correos.some(c => c.correo === correo);
+}
+
 export function eliminarUsuario(id) {
     usuarios = usuarios.filter(usuario => usuario.id !== id);
+    correos = correos.filter(c => c.id !== id);
 }
 
 export function obtenerUsuarios() {
@@ -80,4 +91,10 @@ export function moureUsuario(id, dades) {
     usuario.enMoviment = dades.enMoviment;
 
     return usuario;
+}
+
+// Guardar en qué aula está un usuario (null = pasillo)
+export function canviarAula(id, aula) {
+    const usuario = usuarios.find(u => u.id === id);
+    if (usuario) usuario.aula = aula;
 }

@@ -1,55 +1,44 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import Phaser from "phaser";
-import { Personatge } from "../phaser/Personatge.js";
+import { configuracionsMapes } from "../phaser/configMapes.js";
+import {
+    actualitzarJugadors,
+    moureAltreJugador,
+    colocarEtiqueta
+} from "../phaser/jugadors.js";
+import { comprovarAula } from "../phaser/aules.js";
 import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
-const emit = defineEmits(["accio", "canvi-aula", "aula-denegada"]);
-let aulaAnterior = null;
+const mostrarMenuAtajos = ref(false);
+const esProfessor = ref(false);
+
+const emit = defineEmits([
+    "accio",
+    "canvi-aula",
+    "aula-denegada",
+    "tornar-lobby"
+]);
+
 let jocPhaser = null;
+let escenaActual = null;
 
 const propietats = defineProps({
     tipusMapa: {
         type: String,
         default: "lobby"
     },
-    // Aules on pot entrar (a la sala). null = encara no ho sabem, no es bloqueja res
     aulesPermeses: {
         type: Array,
         default: null
+    },
+    aulaPropia: {
+        type: String,
+        default: null
     }
 });
-
-const configuracionsMapes = {
-    lobby: {
-        nomTileset: "sala",
-        rutaTileset: "/assets/maps/lobby/tileset_sala.png",
-        rutaMapa: "/assets/maps/lobby/sala.json",
-        // "Crear_sala" amagada: ara les sales són fixes (per tornar-la a mostrar, afegir-la aquí)
-        capes: ["Suelo", "Unirse_sala", "Paredes"],
-        capaColisions: "Paredes",
-        capaInteraccions: "Interacciones",
-        colisionsPerObjectes: false,
-        escalaPersonatge: 3,
-        // Les etiquetes ara es pinten en píxels de pantalla (no escalades per la càmera)
-        midaEtiqueta: "18px",
-        paddingEtiqueta: { x: 6, y: 2 }
-    },
-    sala: {
-        nomTileset: "escuela",
-        rutaTileset: "/assets/maps/SalaInstitut/tileset_escuela.png",
-        rutaMapa: "/assets/maps/SalaInstitut/escuela.json",
-        capes: ["Fondo"],
-        capaColisions: "Colisiones",
-        capaInteraccions: "Interacciones",
-        colisionsPerObjectes: true,
-        escalaPersonatge: 1.5,
-        midaEtiqueta: "18px",
-        paddingEtiqueta: { x: 6, y: 2 },
-    }
-};
 
 const configuracioMapa = configuracionsMapes[propietats.tipusMapa];
 
@@ -57,178 +46,107 @@ if (!configuracioMapa) {
     throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
 }
 
-// Avatar del registre -> textura de Phaser
-const texturesAvatar = {
-    noi_pell_clara: "chicoClaro",
-    noi_pell_fosca: "chicoOscuro",
-    noia_pell_clara: "chicaClara",
-    noia_pell_fosca: "chicaOscura",
-    profe_barba: "profeBarba",
-    profe_polo_blau: "profePoloBlau",
-    profe_cabell_gris: "profeCabellGris"
-};
+// Mostrar el menú al mantener Shift
+function teclaPulsada(event) {
+    const element = event.target;
 
-// Crea el meu personatge i el dels altres, i esborra els que han marxat
-function actualitzarJugadors(escena, usuaris) {
-    // Només els que són al mateix lloc que jo (lobby = sala null)
-    const jo = usuaris.find(u => u.id === socket.id);
-    const salaMeva = jo ? jo.sala : null;
-    usuaris = usuaris.filter(u => u.sala === salaMeva);
+    if (
+        event.key === "Shift" &&
+        element.tagName !== "INPUT" &&
+        element.tagName !== "TEXTAREA" &&
+        element.tagName !== "SELECT"
+    ) {
+        mostrarMenuAtajos.value = true;
+    }
 
-    usuaris.forEach(function (usuari) {
-        const textura = texturesAvatar[usuari.avatar];
-
-        if (usuari.id === socket.id) {
-            if (!escena.personatge) {
-                const posicioInicial = escena.posicioInicial || usuari;
-
-                escena.personatge = new Personatge(
-                    escena,
-                    posicioInicial.x,
-                    posicioInicial.y,
-                    textura,
-                    escena.escalaPersonatge
-                );
-
-                escena.physics.add.collider(escena.personatge.sprite, escena.capaParedes);
-
-                // El personatge és del món (càmera amb zoom); que la càmera
-                // d'etiquetes no el torni a pintar.
-                escena.cameraEtiquetes.ignore(escena.personatge.sprite);
-
-                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
-                    nombre: usuari.nombre,
-                    color: usuari.color,
-                    x: posicioInicial.x,
-                    y: posicioInicial.y
-                });
-
-                colocarEtiqueta(escena, escena.etiquetes[usuari.id], escena.personatge.sprite);
-
-                if (escena.posicioInicial) {
-                    escena.cameras.main.startFollow(escena.personatge.sprite, true);
-
-                    // Aviso de mi posición inicial para que los demás me vean en la entrada
-                    socket.emit("moure", {
-                        x: posicioInicial.x,
-                        y: posicioInicial.y,
-                        direccio: "avall",
-                        enMoviment: false
-                    });
-                }
-            }
-        } else if (!escena.altresJugadors[usuari.id]) {
-            escena.altresJugadors[usuari.id] = new Personatge(
-                escena,
-                usuari.x,
-                usuari.y,
-                textura,
-                escena.escalaPersonatge
-            );
-
-            escena.cameraEtiquetes.ignore(escena.altresJugadors[usuari.id].sprite);
-
-            escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
-            colocarEtiqueta(escena, escena.etiquetes[usuari.id], escena.altresJugadors[usuari.id].sprite);
-        }
-    });
-
-    Object.keys(escena.altresJugadors).forEach(function (id) {
-        if (!usuaris.some(u => u.id === id)) {
-            escena.altresJugadors[id].sprite.destroy();
-            escena.etiquetes[id].destroy();
-            delete escena.altresJugadors[id];
-            delete escena.etiquetes[id];
-        }
-    });
+    usarAtajo(event);
 }
 
-// Mou un altre jugador i posa la seva animació
-function moureAltreJugador(escena, usuari) {
-    const jugador = escena.altresJugadors[usuari.id];
-    if (!jugador) return;
-
-    escena.tweens.killTweensOf(jugador.sprite);
-    escena.tweens.add({
-        targets: jugador.sprite,
-        x: usuari.x,
-        y: usuari.y,
-        duration: 50
-    });
-
-    if (usuari.enMoviment) {
-        jugador.sprite.anims.play(jugador.textura + "-caminar-" + usuari.direccio, true);
-    } else {
-        jugador.sprite.anims.stop();
-        jugador.sprite.setFrame(jugador.fotogramesAturats[usuari.direccio]);
+// Ocultar el menú al soltar Shift
+function teclaSoltada(event) {
+    if (event.key === "Shift") {
+        mostrarMenuAtajos.value = false;
     }
 }
 
-// Crea el text amb el nom: fons gris fosc i nom del color de l'usuari.
-// L'etiqueta viu en una càmera de pantalla (sense zoom), així que el text es
-// dibuixa 1:1 en píxels reals i no el reescala la càmera del món.
-function crearEtiqueta(escena, usuari) {
-    const etiqueta = escena.add.text(0, 0, usuari.nombre, {
-        fontSize: configuracioMapa.midaEtiqueta,
-        color: usuari.color,
-        backgroundColor: "#333333",
-        padding: configuracioMapa.paddingEtiqueta
-    }).setOrigin(0.5);
-
-    // La càmera principal (amb zoom) no ha de pintar l'etiqueta.
-    escena.cameras.main.ignore(etiqueta);
-
-    return etiqueta;
+function perdreFocus() {
+    mostrarMenuAtajos.value = false;
 }
 
-// Mira a quina aula és el personatge i avisa quan canvia
-function comprovarAula(escena) {
-    const sprite = escena.personatge.sprite;
-    const peus = sprite.body.center;
+function usarAtajo(event) {
+    if (!event.shiftKey || event.repeat) return;
 
-    const zona = escena.zonesAula.find(function (objecte) {
-        return peus.x >= objecte.x && peus.x <= objecte.x + objecte.width &&
-               peus.y >= objecte.y && peus.y <= objecte.y + objecte.height;
-    });
+    const tecla = event.key.toLowerCase();
 
-    const aula = zona ? zona.name : null;
+    if (propietats.tipusMapa !== "sala") return;
 
-    // Aula prohibida: el tornem on era just abans i avisem
-    if (aula && propietats.aulesPermeses && !propietats.aulesPermeses.includes(aula)) {
-        sprite.body.reset(escena.ultimaPosicioPermesa.x, escena.ultimaPosicioPermesa.y);
+    if (["q", "w", "e", "r"].includes(tecla)) {
+        event.preventDefault();
+    }
 
-        // Un avís cada 1,5 s com a molt (si no, sortiria a cada fotograma)
-        if (escena.time.now - escena.ultimAvisAula > 1500) {
-            escena.ultimAvisAula = escena.time.now;
-            emit("aula-denegada", aula);
-        }
+    // Shift + Q: volver al lobby
+    if (tecla === "q") {
+        socket.emit("teletransportar", { destino: "lobby" }, (respuesta) => {
+            if (respuesta?.correcto) {
+                emit("tornar-lobby");
+            }
+        });
         return;
     }
 
-    // És un lloc permès: el guardem per si hem de tornar-hi
-    escena.ultimaPosicioPermesa = { x: sprite.x, y: sprite.y };
+    let destino = null;
 
-    if (aula !== aulaAnterior) {
-        aulaAnterior = aula;
-        emit("canvi-aula", aula);
+    // Shift + W: ir a mi aula
+    if (tecla === "w") {
+        destino = propietats.aulaPropia;
     }
+
+    // Shift + E: zona de descanso
+    if (tecla === "e") {
+        destino = "Descanso";
+    }
+
+    // Shift + R: sala de profesores
+    if (tecla === "r" && esProfessor.value) {
+        destino = "Profesores";
+    }
+
+    if (!destino || !escenaActual || !escenaActual.personatge) return;
+
+    teletransportarAula(destino);
 }
 
-// Posa el nom a sobre del cap.
-// Converteix la posició del món a píxels de pantalla i l'arrodoneix a enters:
-// així l'etiqueta es mou a salts de píxel (rígida) com el personatge i no
-// s'interpola ni deixa estela.
-function colocarEtiqueta(escena, etiqueta, sprite) {
-    if (!etiqueta) return;
+function teletransportarAula(destino) {
+    const zona = escenaActual.zonesAula.find(function (objecte) {
+        return objecte.name === destino;
+    });
 
-    const camera = escena.cameras.main;
-    const zoom = camera.zoom;
+    if (!zona) {
+        console.warn("No se encontró la zona:", destino);
+        return;
+    }
 
-    const x = (sprite.x - camera.worldView.x) * zoom;
-    const y = (sprite.y - camera.worldView.y) * zoom
-        - (sprite.displayHeight / 2 + 10) * zoom;
+    const x = zona.x + zona.width / 2;
+    const y = zona.y + zona.height / 2;
 
-    etiqueta.setPosition(Math.round(x), Math.round(y));
+    socket.emit("teletransportar", {
+        destino: destino,
+        x: x,
+        y: y
+    }, (respuesta) => {
+        if (!respuesta?.correcto) {
+            emit("aula-denegada", destino);
+            return;
+        }
+
+        const sprite = escenaActual.personatge.sprite;
+        sprite.body.reset(x, y);
+
+        escenaActual.ultimaPosicioPermesa = { x: x, y: y };
+        escenaActual.aulaAnterior = destino;
+
+        emit("canvi-aula", destino);
+    });
 }
 
 // Reposiciona totes les etiquetes en píxels de pantalla
@@ -243,6 +161,10 @@ function actualitzarEtiquetesPantalla(escena) {
 }
 
 onMounted(function muntarJoc() {
+    window.addEventListener("keydown", teclaPulsada);
+    window.addEventListener("keyup", teclaSoltada);
+    window.addEventListener("blur", perdreFocus);
+
     jocPhaser = new Phaser.Game({
         type: Phaser.AUTO,
         width: 800,
@@ -259,19 +181,44 @@ onMounted(function muntarJoc() {
         },
         scene: {
             preload: function carregarRecursos() {
-                this.load.spritesheet("chicoClaro", "/assets/sprites/chico_claro.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("profeBarba", "/assets/sprites/profe_barba.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("profePoloBlau", "/assets/sprites/profe_polo_blau.png", { frameWidth: 64, frameHeight: 64 });
-                this.load.spritesheet("profeCabellGris", "/assets/sprites/profe_cabell_gris.png", { frameWidth: 64, frameHeight: 64 });
+                this.load.spritesheet("chicoClaro", "/assets/sprites/chico_claro.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("chicoOscuro", "/assets/sprites/chico_oscuro.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("chicaClara", "/assets/sprites/chica_clara.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("chicaOscura", "/assets/sprites/chica_oscura.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("profeBarba", "/assets/sprites/profe_barba.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("profePoloBlau", "/assets/sprites/profe_polo_blau.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+                this.load.spritesheet("profeCabellGris", "/assets/sprites/profe_cabell_gris.png", {
+                    frameWidth: 64,
+                    frameHeight: 64
+                });
+
                 this.load.image("tilesetSala", configuracioMapa.rutaTileset);
                 this.load.tilemapTiledJSON("mapaSala", configuracioMapa.rutaMapa);
             },
 
             create: function crearEscena() {
+                escenaActual = this;
+
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
+
                 const tilesetSala = mapaSala.addTilesetImage(
                     configuracioMapa.nomTileset,
                     "tilesetSala"
@@ -281,9 +228,13 @@ onMounted(function muntarJoc() {
                 this.zonesBotons = [];
 
                 configuracioMapa.capes.forEach(function (nomCapa) {
-                    const capaMapa = mapaSala.createLayer(nomCapa, tilesetSala, 0, 0);
+                    const capaMapa = mapaSala.createLayer(
+                        nomCapa,
+                        tilesetSala,
+                        0,
+                        0
+                    );
 
-                    // Guardem les capes dels botons del lobby per fer-los créixer
                     if (nomCapa === "Crear_sala" || nomCapa === "Unirse_sala") {
                         this.capesBotons[nomCapa.toLowerCase()] = capaMapa;
                     }
@@ -296,9 +247,11 @@ onMounted(function muntarJoc() {
 
                 if (configuracioMapa.colisionsPerObjectes) {
                     const grupColisions = this.physics.add.staticGroup();
+
                     const objectesColisio = mapaSala
                         .getObjectLayer(configuracioMapa.capaColisions)
                         .objects;
+
                     const escena = this;
 
                     objectesColisio.forEach(function (objecte) {
@@ -322,13 +275,20 @@ onMounted(function muntarJoc() {
                 ) * (propietats.tipusMapa === "sala" ? 2 : 1);
 
                 this.escalaPersonatge = configuracioMapa.escalaPersonatge;
+                this.configuracioMapa = configuracioMapa;
                 this.cameras.main.setZoom(zoomMapa);
+
                 this.cameras.main.centerOn(
                     mapaSala.widthInPixels / 2,
                     mapaSala.heightInPixels / 2
                 );
 
                 this.personatge = null;
+
+                this.teclaShift = this.input.keyboard.addKey(
+                    Phaser.Input.Keyboard.KeyCodes.SHIFT
+                );
+
                 this.altresJugadors = {};
                 this.etiquetes = {};
                 this.estavaEnMoviment = false;
@@ -337,6 +297,7 @@ onMounted(function muntarJoc() {
                 const objectes = mapaSala
                     .getObjectLayer(configuracioMapa.capaInteraccions)
                     .objects;
+
                 const escena = this;
 
                 if (propietats.tipusMapa === "sala") {
@@ -345,10 +306,11 @@ onMounted(function muntarJoc() {
                     });
 
                     if (!puntSpawn) {
-                        throw new Error("No s'ha definit cap punt Spawn al mapa de la sala.");
+                        throw new Error(
+                            "No s'ha definit cap punt Spawn al mapa de la sala."
+                        );
                     }
 
-                    // Zones de les aules (objectes "trigger" del mapa)
                     this.zonesAula = objectes.filter(function (objecte) {
                         return objecte.type === "trigger";
                     });
@@ -358,9 +320,9 @@ onMounted(function muntarJoc() {
                         y: puntSpawn.y
                     };
 
-                    // Per tornar enrere si intenta entrar a una aula que no és seva
                     this.ultimaPosicioPermesa = { ...this.posicioInicial };
                     this.ultimAvisAula = -Infinity;
+                    this.aulaAnterior = null;
 
                     this.cameras.main.setBounds(
                         0,
@@ -371,10 +333,8 @@ onMounted(function muntarJoc() {
                 }
 
                 objectes.forEach(function (objecte) {
-                    // Només la zona d'unir-se (crear sala està amagada)
                     if (objecte.name !== "unirse_sala") return;
 
-                    // Zona + capa del botó, per fer-lo créixer quan el personatge hi entra
                     escena.zonesBotons.push({
                         objecte: objecte,
                         capa: escena.capesBotons[objecte.name],
@@ -389,11 +349,9 @@ onMounted(function muntarJoc() {
                         objecte.height
                     );
 
-                    // Activamos la zona para que detecte los clics
                     zona.setInteractive();
 
                     zona.on("pointerdown", function (pointer) {
-                        // Només clics fets directament sobre el mapa (no sobre un Swal que el tapa)
                         if (pointer.event.target !== escena.game.canvas) return;
                         if (Swal.isVisible()) return;
 
@@ -422,42 +380,60 @@ onMounted(function muntarJoc() {
                     actualitzarEtiquetesPantalla(this);
                 });
 
-                // ENTER también abre el formulario de la zona donde está el personaje
                 this.input.keyboard.on("keydown-ENTER", (event) => {
-                    // Si se escribe al chat o hay un diálogo abierto, ENTER no hace nada aquí
                     const etiqueta = event.target.tagName;
 
-                    if (etiqueta === "INPUT" || etiqueta === "SELECT" || etiqueta === "TEXTAREA" || etiqueta === "BUTTON") return;
+                    if (
+                        etiqueta === "INPUT" ||
+                        etiqueta === "SELECT" ||
+                        etiqueta === "TEXTAREA" ||
+                        etiqueta === "BUTTON"
+                    ) return;
+
                     if (Swal.isVisible()) return;
 
                     const zona = this.zonesBotons.find((z) => z.dins);
+
                     if (zona) emit("accio", zona.objecte.name);
                 });
 
-                // Llista de jugadors i moviment dels altres
-                socket.on("llista-usuaris", (usuaris) => actualitzarJugadors(this, usuaris));
-                socket.on("usuari-mogut", (usuari) => moureAltreJugador(this, usuari));
+                socket.on("llista-usuaris", (usuaris) => {
+                    const jo = usuaris.find((usuari) => usuari.id === socket.id);
+                    esProfessor.value = jo?.rol === "Profesor";
+                    actualitzarJugadors(this, usuaris);
+                });
+
+                socket.on("usuari-mogut", (usuari) => {
+                    moureAltreJugador(this, usuari);
+                });
+
                 socket.emit("demanar-usuaris");
             },
 
-            // Phaser actualitza el moviment i la direcció del personatge cada fotograma.
             update: function actualitzarEscena(time) {
                 if (!this.personatge) return;
 
-                this.personatge.actualitzar();
+                if (this.teclaShift.isDown) {
+                    this.personatge.sprite.setVelocity(0, 0);
+                    this.personatge.sprite.anims.stop();
+                } else {
+                    this.personatge.actualitzar();
+                }
 
-                // A la sala, mirar a quina aula sóc
-                if (this.zonesAula) comprovarAula(this);
+                if (this.zonesAula) {
+                    comprovarAula(this, propietats.aulesPermeses, emit);
+                }
 
                 // Noms a sobre del cap (el lobby no fa follow, així que també
                 // els actualitzem aquí; a la sala ho refina "followupdate").
                 actualitzarEtiquetesPantalla(this);
 
-                // Envio la posición mientras me muevo, y una vez más cuando me paro
                 const sprite = this.personatge.sprite;
-                const enMoviment = sprite.body.velocity.x !== 0 || sprite.body.velocity.y !== 0;
 
-                // Envío la posición como máximo cada 50 ms, y siempre cuando me paro
+                const enMoviment =
+                    sprite.body.velocity.x !== 0 ||
+                    sprite.body.velocity.y !== 0;
+
                 const hanPassat50ms = time - this.ultimEnviament >= 50;
                 const mAcaboDeParar = !enMoviment && this.estavaEnMoviment;
 
@@ -474,7 +450,6 @@ onMounted(function muntarJoc() {
 
                 this.estavaEnMoviment = enMoviment;
 
-                // El botó creix una mica quan el personatge és dins de la seva zona
                 const peuX = sprite.body.center.x;
                 const peuY = sprite.body.center.y;
 
@@ -488,6 +463,7 @@ onMounted(function muntarJoc() {
                         peuY <= objecte.y + objecte.height;
 
                     if (dins === zona.dins) return;
+
                     zona.dins = dins;
 
                     const escala = dins ? 1.15 : 1;
@@ -510,6 +486,10 @@ onMounted(function muntarJoc() {
 });
 
 onBeforeUnmount(function destruirJoc() {
+    window.removeEventListener("keydown", teclaPulsada);
+    window.removeEventListener("keyup", teclaSoltada);
+    window.removeEventListener("blur", perdreFocus);
+
     socket.off("llista-usuaris");
     socket.off("usuari-mogut");
 
@@ -521,8 +501,82 @@ onBeforeUnmount(function destruirJoc() {
 </script>
 
 <template>
-    <div style="position: relative; display: inline-block;">
+    <div class="contenidor-joc">
         <div ref="contenidorJoc"></div>
 
+        <div v-if="mostrarMenuAtajos" class="menu-atajos">
+            <h3>ATAJOS</h3>
+
+            <div class="atajo">
+                <span>Q</span>
+                <p>Volver al lobby</p>
+            </div>
+
+            <div v-if="!esProfessor" class="atajo">
+                <span>W</span>
+                <p>Mi aula</p>
+            </div>
+
+            <div class="atajo">
+                <span>E</span>
+                <p>Zona de descanso</p>
+            </div>
+
+            <div v-if="esProfessor" class="atajo">
+                <span>R</span>
+                <p>Sala de profesores</p>
+            </div>
+        </div>
     </div>
 </template>
+
+<style scoped>
+.contenidor-joc {
+    position: relative;
+    display: inline-block;
+}
+
+.menu-atajos {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    z-index: 10;
+    width: 190px;
+    padding: 12px;
+    background: rgba(25, 25, 35, 0.95);
+    color: white;
+    border: 1px solid #777;
+    border-radius: 10px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.menu-atajos h3 {
+    margin: 0 0 10px;
+    text-align: center;
+    font-size: 16px;
+}
+
+.atajo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 7px;
+}
+
+.atajo span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    background: #444;
+    border: 1px solid #aaa;
+    border-radius: 5px;
+    font-weight: bold;
+}
+
+.atajo p {
+    margin: 0;
+    font-size: 13px;
+}
+</style>

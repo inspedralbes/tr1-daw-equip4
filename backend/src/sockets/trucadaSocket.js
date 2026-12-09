@@ -18,12 +18,13 @@ export function configurarTrucada(io) {
 
     io.on('connection', (socket) => {
 
-        // Entrar en la llamada: le decimos quién hay ya dentro
-        socket.on('unir-trucada', () => {
-            const sala = io.sockets.adapter.rooms.get('trucada');
-            const altres = sala ? [...sala] : [];
+        // Entrar en la llamada de un aula: le decimos quién hay ya dentro
+        socket.on('unir-trucada', (nom) => {
+            const trucada = io.sockets.adapter.rooms.get(nom);
+            const altres = trucada ? [...trucada] : [];
 
-            socket.join('trucada');
+            socket.join(nom);
+            socket.data.trucada = nom;   // guardamos en qué llamada está
             socket.emit('usuaris-trucada', altres);
 
             // Si alguien ya está compartiendo, se lo decimos al nuevo
@@ -37,7 +38,7 @@ export function configurarTrucada(io) {
             io.to(to).emit('senyal', { from: socket.id, data });
         });
 
-        // empiezo o dejo de compartir pantalla
+        // Empiezo o dejo de compartir pantalla
         socket.on('compartir-pantalla', (compartint) => {
             if (compartint) {
                 compartintId = socket.id;
@@ -47,15 +48,22 @@ export function configurarTrucada(io) {
             }
         });
 
-        // Salir de la llamada con el botón
+        // Salir de la llamada con el botón o al cambiar de aula
         socket.on('sortir-trucada', () => {
             deixarDeCompartir(socket);
-            socket.leave('trucada');
+            const nom = socket.data.trucada;
+            if (!nom) return;
+
+            socket.leave(nom);
+            socket.to(nom).emit('surt-trucada', socket.id);   // avisamos a los demás
+            socket.data.trucada = null;
         });
 
-        // si cierra la pestaña mientras comparte
+        // Si cierra la pestaña
         socket.on('disconnect', () => {
             deixarDeCompartir(socket);
+            const nom = socket.data.trucada;
+            if (nom) socket.to(nom).emit('surt-trucada', socket.id);
         });
 
     });

@@ -21,7 +21,7 @@ const clavesStore = useClavesStore();
 const esLogin = computed(() => props.usuariLogin !== null);
 
 let carregant = ref(false);
-let nombre = ref(props.usuariLogin ? props.usuariLogin.nombre : '');
+let nombre = ref(props.usuariLogin ? props.usuariLogin.nombre : (props.compteNou?.nombre || ''));
 let rol = ref(props.usuariLogin ? props.usuariLogin.rol : '');
 let grupo = ref('');
 let grupos = ref([]);
@@ -100,6 +100,15 @@ function desactivar_ActivarMicro() {
 function crearCompte() {
     return new Promise((resolve) => {
         socket.once('resultado-registre-compte', resolve);
+        if (props.compteNou.google) {
+            socket.emit('registre-google', {
+                nombre: nombre.value,
+                rol: rol.value,
+                grupo: grupo.value,
+                codi: codiProfe.value
+            });
+            return;
+        }
 
         socket.emit('registre', {
             correo: props.compteNou.correo,

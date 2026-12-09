@@ -21,6 +21,12 @@ let nomsAules = ref({});
 // Aules on puc entrar (el canvas no em deixa passar a les altres)
 let aulesPermeses = ref(null);
 
+let aulaPropia = ref(null);
+
+function atajoTornarLobby() {
+    router.push('/lobby');
+}
+
 // Si una aula no té nom (per exemple a les reunions), "Aula_3" → "Aula 3"
 function nomAula(codi) {
     return nomsAules.value[codi] || codi.replace('_', ' ');
@@ -52,6 +58,7 @@ function onInfoSala(info) {
     esCreador.value = info.esCreador;
     nomsAules.value = info.nomsAules || {};
     aulesPermeses.value = info.aulesPermeses || [];
+    aulaPropia.value = info.aulaPropia;
 }
 
 // El canvas m'ha tornat enrere perquè no puc entrar a aquesta aula
@@ -91,19 +98,20 @@ onBeforeUnmount(() => {
 <template>
     <main>
         <h1>{{ nomSala }}</h1>
-        <p>Ets a: <strong>{{ aula ? nomAula(aula) : 'Passadís' }}</strong></p>
         <button @click="tornarAlLobby">Tornar al lobby</button>
         <button v-if="esCreador" class="tancar" @click="tancarReunio">Tancar reunió per a tothom</button>
 
         <div class="contingut">
-            <CmpVideotrucada />
+            <CmpVideotrucada :sala="nomSala" :aula="aula" />
             <cmpPlazaCanvas
                 tipus-mapa="sala"
                 :aules-permeses="aulesPermeses"
+                :aula-propia="aulaPropia"
                 @canvi-aula="canviAula"
                 @aula-denegada="avisAulaDenegada"
+                @tornar-lobby="atajoTornarLobby"
             />
-            <cmpChatGeneral />
+            <cmpChatGeneral :titol="aula ? nomAula(aula) : nomSala" />
             <cmpUsuarisConnectats />
         </div>
     </main>
