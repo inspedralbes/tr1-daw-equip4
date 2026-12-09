@@ -1,9 +1,13 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import Phaser from "phaser";
-import { Personatge } from "../phaser/Personatge.js";
-import { configuracionsMapes, texturesAvatar } from "../phaser/configMapes.js";
-import { moureAltreJugador, colocarEtiqueta } from "../phaser/jugadors.js";
+import { configuracionsMapes } from "../phaser/configMapes.js";
+import {
+    actualitzarJugadors,
+    moureAltreJugador,
+    colocarEtiqueta
+} from "../phaser/jugadors.js";
+import { comprovarAula } from "../phaser/aules.js";
 import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
@@ -18,7 +22,6 @@ const emit = defineEmits([
     "tornar-lobby"
 ]);
 
-let aulaAnterior = null;
 let jocPhaser = null;
 let escenaActual = null;
 
@@ -140,138 +143,22 @@ function teletransportarAula(destino) {
         sprite.body.reset(x, y);
 
         escenaActual.ultimaPosicioPermesa = { x: x, y: y };
-        aulaAnterior = destino;
+        escenaActual.aulaAnterior = destino;
 
         emit("canvi-aula", destino);
     });
 }
 
-// Actualizar los jugadores
-function actualitzarJugadors(escena, usuaris) {
-    const jo = usuaris.find(u => u.id === socket.id);
-    const salaMeva = jo ? jo.sala : null;
-
-    // Saber si el jugador es profesor
-    esProfessor.value = jo?.rol === "Profesor";
-
-    usuaris = usuaris.filter(u => u.sala === salaMeva);
-
-    usuaris.forEach(function (usuari) {
-        const textura = texturesAvatar[usuari.avatar];
-
-        if (usuari.id === socket.id) {
-            if (!escena.personatge) {
-                const posicioInicial = escena.posicioInicial || usuari;
-
-                escena.personatge = new Personatge(
-                    escena,
-                    posicioInicial.x,
-                    posicioInicial.y,
-                    textura,
-                    escena.escalaPersonatge
-                );
-
-                escena.physics.add.collider(
-                    escena.personatge.sprite,
-                    escena.capaParedes
-                );
-
-                escena.etiquetes[usuari.id] = crearEtiqueta(escena, {
-                    nombre: usuari.nombre,
-                    color: usuari.color,
-                    x: posicioInicial.x,
-                    y: posicioInicial.y
-                });
-
-                if (escena.posicioInicial) {
-                    escena.cameras.main.startFollow(
-                        escena.personatge.sprite,
-                        true
-                    );
-
-                    socket.emit("moure", {
-                        x: posicioInicial.x,
-                        y: posicioInicial.y,
-                        direccio: "avall",
-                        enMoviment: false
-                    });
-                }
-            }
-        } else if (!escena.altresJugadors[usuari.id]) {
-            escena.altresJugadors[usuari.id] = new Personatge(
-                escena,
-                usuari.x,
-                usuari.y,
-                textura,
-                escena.escalaPersonatge
-            );
-
-            escena.etiquetes[usuari.id] = crearEtiqueta(escena, usuari);
-        }
-    });
+// Actualitza les etiquetes en píxels de pantalla.
+// Reposiciona totes les etiquetes en píxels de pantalla
+function actualitzarEtiquetesPantalla(escena) {
+    if (escena.personatge) {
+        colocarEtiqueta(escena, escena.etiquetes[socket.id], escena.personatge.sprite);
+    }
 
     Object.keys(escena.altresJugadors).forEach(function (id) {
-        if (!usuaris.some(u => u.id === id)) {
-            escena.altresJugadors[id].sprite.destroy();
-            escena.etiquetes[id].destroy();
-
-            delete escena.altresJugadors[id];
-            delete escena.etiquetes[id];
-        }
+        colocarEtiqueta(escena, escena.etiquetes[id], escena.altresJugadors[id].sprite);
     });
-}
-
-// Crear el nombre del jugador
-function crearEtiqueta(escena, usuari) {
-    return escena.add.text(usuari.x, usuari.y, usuari.nombre, {
-        fontSize: "40px",
-        color: usuari.color,
-        backgroundColor: "#333333",
-        padding: { x: 12, y: 4 }
-    }).setOrigin(0.5);
-}
-
-// Comprobar el aula donde está el jugador
-function comprovarAula(escena) {
-    const sprite = escena.personatge.sprite;
-    const peus = sprite.body.center;
-
-    const zona = escena.zonesAula.find(function (objecte) {
-        return peus.x >= objecte.x &&
-            peus.x <= objecte.x + objecte.width &&
-            peus.y >= objecte.y &&
-            peus.y <= objecte.y + objecte.height;
-    });
-
-    const aula = zona ? zona.name : null;
-
-    if (
-        aula &&
-        propietats.aulesPermeses &&
-        !propietats.aulesPermeses.includes(aula)
-    ) {
-        sprite.body.reset(
-            escena.ultimaPosicioPermesa.x,
-            escena.ultimaPosicioPermesa.y
-        );
-
-        if (escena.time.now - escena.ultimAvisAula > 1500) {
-            escena.ultimAvisAula = escena.time.now;
-            emit("aula-denegada", aula);
-        }
-
-        return;
-    }
-
-    escena.ultimaPosicioPermesa = {
-        x: sprite.x,
-        y: sprite.y
-    };
-
-    if (aula !== aulaAnterior) {
-        aulaAnterior = aula;
-        emit("canvi-aula", aula);
-    }
 }
 
 onMounted(function muntarJoc() {
@@ -389,6 +276,7 @@ onMounted(function muntarJoc() {
                 ) * (propietats.tipusMapa === "sala" ? 2 : 1);
 
                 this.escalaPersonatge = configuracioMapa.escalaPersonatge;
+                this.configuracioMapa = configuracioMapa;
                 this.cameras.main.setZoom(zoomMapa);
 
                 this.cameras.main.centerOn(
@@ -472,6 +360,27 @@ onMounted(function muntarJoc() {
                     });
                 });
 
+                // Càmera exclusiva per als noms: sense zoom i sense scroll, així
+                // el text es pinta 1:1 en píxels de pantalla i es pot arrodonir.
+                this.cameraEtiquetes = this.cameras.add(
+                    0,
+                    0,
+                    this.scale.width,
+                    this.scale.height
+                );
+                this.cameraEtiquetes.setName("etiquetes");
+                this.cameraEtiquetes.setZoom(1);
+
+                // Aquesta càmera no ha de pintar res del món (mapa, objectes...).
+                this.cameraEtiquetes.ignore(this.children.list.slice());
+
+                // La càmera calcula la seva posició definitiva just abans de
+                // pintar. Reposicionem les etiquetes en aquell moment perquè
+                // no vagin un fotograma endarrerides respecte del personatge.
+                this.cameras.main.on("followupdate", () => {
+                    actualitzarEtiquetesPantalla(this);
+                });
+
                 this.input.keyboard.on("keydown-ENTER", (event) => {
                     const etiqueta = event.target.tagName;
 
@@ -490,6 +399,8 @@ onMounted(function muntarJoc() {
                 });
 
                 socket.on("llista-usuaris", (usuaris) => {
+                    const jo = usuaris.find((usuari) => usuari.id === socket.id);
+                    esProfessor.value = jo?.rol === "Profesor";
                     actualitzarJugadors(this, usuaris);
                 });
 
@@ -511,20 +422,12 @@ onMounted(function muntarJoc() {
                 }
 
                 if (this.zonesAula) {
-                    comprovarAula(this);
+                    comprovarAula(this, propietats.aulesPermeses, emit);
                 }
 
-                colocarEtiqueta(
-                    this.etiquetes[socket.id],
-                    this.personatge.sprite
-                );
-
-                Object.keys(this.altresJugadors).forEach((id) => {
-                    colocarEtiqueta(
-                        this.etiquetes[id],
-                        this.altresJugadors[id].sprite
-                    );
-                });
+                // Noms a sobre del cap (el lobby no fa follow, així que també
+                // els actualitzem aquí; a la sala ho refina "followupdate").
+                actualitzarEtiquetesPantalla(this);
 
                 const sprite = this.personatge.sprite;
 
