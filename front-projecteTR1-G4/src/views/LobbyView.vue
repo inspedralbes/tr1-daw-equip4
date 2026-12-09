@@ -5,14 +5,10 @@ import { socket } from '@/services/socket';
 import cmpPlazaCanvas from '@/components/cmpPlazaCanvas.vue';
 import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
-import { ref } from 'vue';
 import cmpHorariAlumne from '@/components/cmpHorariAlumne.vue';
-
-const mostrarPizarra = ref(false);   // PROVISIONAL: para probar la pizarra
 
 const router = useRouter();
 
-// Muestra una lista de opciones (ratón o flechas + ENTER) y devuelve la posición elegida, o null
 async function triarOpcio(titol, opcions) {
     let seleccion = 0;
 
@@ -71,7 +67,6 @@ async function triarOpcio(titol, opcions) {
             actualizarSeleccion();
             document.addEventListener('keydown', mover);
         },
-        // Quitar el listener al cerrar, si no se acumulan entre diálogos
         willClose: () => {
             document.removeEventListener('keydown', mover);
         },
@@ -81,15 +76,12 @@ async function triarOpcio(titol, opcions) {
     return resultado.isConfirmed ? resultado.value : null;
 }
 
-// Cuando se pulsa una zona del mapa
 async function gestionarAccio(accio) {
-    // Crear sala está oculto: las salas son fijas
     if (accio !== 'unirse_sala') return;
 
     socket.emit('demanar-sales');
     const sales = await new Promise(resolve => socket.once('llista-sales', resolve));
 
-    // 1. Elegir ESO o Cicles Formatius
     const grups = [...new Set(sales.map(sala => sala.grup))];
     const posGrup = await triarOpcio('On vols anar?', grups.map(grup => ({
         text: grup,
@@ -98,7 +90,6 @@ async function gestionarAccio(accio) {
 
     if (posGrup === null) return;
 
-    // 2. Elegir el curso
     const salesGrup = sales.filter(sala => sala.grup === grups[posGrup]);
     const posSala = await triarOpcio(grups[posGrup], salesGrup.map(sala => ({
         text: sala.nombre,
@@ -122,12 +113,10 @@ async function gestionarAccio(accio) {
 <template>
     <main>
         <h1>Pixel Plaza</h1>
-
         <div class="contingut">
-
             <cmpHorariAlumne />
+            <cmpPlazaCanvas @accio="gestionarAccio" />
             <div class="columna-dreta">
-                <cmpVideotrucada />
                 <cmpChatGeneral />
                 <cmpUsuarisConnectats />
             </div>

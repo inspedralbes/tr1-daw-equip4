@@ -37,6 +37,7 @@ function nomAula(codi) {
 // El canvas avisa quan entro o surto d'una aula
 function canviAula(nova) {
     aula.value = nova;
+    mostrarPizarra.value = false;
 
     if (nova) {
         socket.emit('entrar-aula', { aula: nova });
@@ -105,7 +106,19 @@ onBeforeUnmount(() => {
 
         <div class="contingut">
             <CmpVideotrucada :sala="nomSala" :aula="aula" />
+            <div>
+    <div v-if="aula">
+        <button v-if="!mostrarPizarra" @click="mostrarPizarra = true">
+            Abrir pizarra
+        </button>
+
+        <button v-else @click="mostrarPizarra = false">
+            Volver al mapa
+        </button>
+    </div>
+
             <cmpPlazaCanvas
+                v-show="!mostrarPizarra"
                 tipus-mapa="sala"
                 :aules-permeses="aulesPermeses"
                 :aula-propia="aulaPropia"
@@ -113,11 +126,13 @@ onBeforeUnmount(() => {
                 @aula-denegada="avisAulaDenegada"
                 @tornar-lobby="atajoTornarLobby"
             />
+
             <cmpPizarra
-                v-if="aula"
+                v-if="mostrarPizarra && aula"
                 :key="nomSala + ':' + aula"
                 :id-pizarra="nomSala + ':' + aula"
             />
+        </div>
             <cmpChatGeneral :titol="aula ? nomAula(aula) : nomSala" />
             <cmpUsuarisConnectats />
         </div>

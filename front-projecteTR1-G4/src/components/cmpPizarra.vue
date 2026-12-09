@@ -10,8 +10,7 @@ const props = defineProps({
     }
 });
 
-// Avisa al componente padre de que queremos volver al mapa
-const emit = defineEmits(['tancar']);
+
 
 const canvas = ref(null);
 const color = ref('#000000');
@@ -137,7 +136,6 @@ onUnmounted(() => {
 
         <!-- HERRAMIENTAS -->
         <div class="eines">
-            <button @click="emit('tancar')">← Tornar al mapa</button>
 
             <label>
                 Color
