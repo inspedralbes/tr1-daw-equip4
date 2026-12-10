@@ -5,7 +5,7 @@ import {
     moureUsuario,
     estaConectado
 } from '../managers/userManager.js';
-import { obtenirHorariAlumne } from '../managers/horarioManager.js';
+import { obtenirHorariAlumne, obtenirHorariProfessor } from '../managers/horarioManager.js';
 
 import {
     comprobarLogin,
@@ -201,7 +201,25 @@ export function configurarSockets(io) {
         });
 
         socket.on('demanar-horari-alumne', async () => {
-            const grup = socket.data.login?.grupo;
+            const login = socket.data.login;
+
+            // Profesor: sus clases (por su correo)
+            if (login?.rol === 'Profesor') {
+                try {
+                    const resultat = await obtenirHorariProfessor(login.correo);
+                    socket.emit('resultat-horari', { correcte: true, ...resultat });
+                } catch (error) {
+                    console.error('Error en carregar l’horari del professor:', error);
+                    socket.emit('resultat-horari', {
+                        correcte: false,
+                        missatge: 'No s’ha pogut carregar l’horari. Torna-ho a provar més tard.'
+                    });
+                }
+                return;
+            }
+
+            // Alumno: las clases de su grupo
+            const grup = login?.grupo;
 
             if (!grup) {
                 socket.emit('resultat-horari', {

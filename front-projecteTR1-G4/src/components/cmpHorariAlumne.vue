@@ -15,6 +15,7 @@ const diesCurts = { 1: 'Dl', 2: 'Dt', 3: 'Dc', 4: 'Dj', 5: 'Dv' };
 
 const classes = ref([]);
 const grup = ref('');
+const esProfessor = ref(false);   // el profesor ve el grupo en lugar del profesor
 const estat = ref('carregant');
 const missatge = ref('');
 
@@ -40,6 +41,7 @@ function rebreHorari(resposta) {
 
     classes.value = resposta.classes || [];
     grup.value = resposta.grup || '';
+    esProfessor.value = resposta.esProfessor === true;
     estat.value = 'carregat';
     missatge.value = classes.value.length ? '' : 'No hi ha classes planificades.';
 }
@@ -90,7 +92,7 @@ onBeforeUnmount(() => {
                             <th>Hora de fi</th>
                             <th>Aula</th>
                             <th>Assignatura</th>
-                            <th>Professor</th>
+                            <th>{{ esProfessor ? 'Grup' : 'Professor' }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -99,7 +101,7 @@ onBeforeUnmount(() => {
                             <td>{{ classe.horaFi }}</td>
                             <td>{{ classe.aula }}</td>
                             <td>{{ classe.assignatura }}</td>
-                            <td>{{ classe.professor }}</td>
+                            <td>{{ esProfessor ? classe.grup : classe.professor }}</td>
                         </tr>
                     </tbody>
                 </table>

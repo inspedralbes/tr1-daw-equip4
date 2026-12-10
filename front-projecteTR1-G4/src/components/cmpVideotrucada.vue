@@ -17,6 +17,7 @@ let peers = {};                // una conexión por usuario
 
 let compartint = ref(false);       // ¿estoy compartiendo pantalla?
 let pantalla = shallowRef(null);   // el vídeo de mi pantalla
+let compartintId = ref(null);      // quién comparte pantalla en mi aula (o null)
 
 // Crear la conexión con otro usuario
 function crearPeer(id, iniciador) {
@@ -64,6 +65,7 @@ function sortir() {
     deixarDeCompartir();
     socket.emit('sortir-trucada');
     Object.keys(peers).forEach(treureUsuari);
+    compartintId.value = null;
     dispositivos.sortirTrucada();
 }
 
@@ -76,8 +78,32 @@ function canviarImatge(pistaVella, pistaNova) {
     });
 }
 
+// Ponemos en el store la pantalla que se puede ver en grande
+function actualitzarPantalla() {
+    if (!compartintId.value) {
+        dispositivos.pantallaCompartida = null;
+    } else if (compartintId.value === socket.id) {
+        dispositivos.pantallaCompartida = pantalla.value;   // la mía
+    } else {
+        const video = videos.value.find(v => v.id === compartintId.value);
+        dispositivos.pantallaCompartida = video ? video.remoteStream : null;
+    }
+}
+
+// El servidor nos dice quién comparte pantalla en el aula
+function onPantallaCompartida(id) {
+    compartintId.value = id;
+    actualitzarPantalla();
+}
+
 // Empezar a compartir la pantalla
 async function compartirPantalla() {
+    // Solo puede compartir una persona a la vez
+    if (compartintId.value && compartintId.value !== socket.id) {
+        alert('Ja hi ha algú compartint la pantalla.');
+        return;
+    }
+
     try {
         pantalla.value = await navigator.mediaDevices.getDisplayMedia({ video: true });
     } catch (error) {
@@ -89,6 +115,7 @@ async function compartirPantalla() {
 
     canviarImatge(pistaCamara, pistaPantalla);
     compartint.value = true;
+    socket.emit('compartir-pantalla', true);
 
     // Si pulsa "Dejar de compartir" en la barra del navegador
     pistaPantalla.onended = deixarDeCompartir;
@@ -105,6 +132,7 @@ function deixarDeCompartir() {
     pistaPantalla.stop();
     pantalla.value = null;
     compartint.value = false;
+    socket.emit('compartir-pantalla', false);
 }
 
 // Al cambiar de aula: colgamos y entramos en la nueva (en el pasillo no hay llamada)
@@ -112,6 +140,9 @@ watch(() => props.aula, (novaAula) => {
     if (dispositivos.enTrucada) sortir();
     if (novaAula) entrar(novaAula);
 });
+
+// El vídeo de quien comparte puede llegar después del aviso
+watch(videos, actualitzarPantalla);
 
 // Al entrar, conectamos con los que ya estaban
 socket.on('usuaris-trucada', (ids) => ids.forEach(id => crearPeer(id, true)));
@@ -126,12 +157,16 @@ socket.on('senyal', ({ from, data }) => {
 // Cuando alguien sale de la llamada, quitamos su vídeo
 socket.on('surt-trucada', treureUsuari);
 
+// Quién comparte pantalla en el aula
+socket.on('pantalla-compartida', onPantallaCompartida);
+
 // Al salir de la sala, colgamos y dejamos de escuchar
 onUnmounted(() => {
     if (dispositivos.enTrucada) sortir();
     socket.off('usuaris-trucada');
     socket.off('senyal');
     socket.off('surt-trucada');
+    socket.off('pantalla-compartida', onPantallaCompartida);
 });
 </script>
 
@@ -142,9 +177,7 @@ onUnmounted(() => {
         <div v-else>
             <div class="videos">
                 <video :srcObject="dispositivos.stream" autoplay playsinline muted></video>
-                <video v-if="compartint" :srcObject="pantalla" class="pantalla" autoplay playsinline muted></video>
-                <video v-for="v in videos" :key="v.id" :srcObject="v.remoteStream" autoplay playsinline></video>
-            </div>
+<video v-for="v in videos" v-show="v.id !== compartintId" :key="v.id" :srcObject="v.remoteStream" autoplay playsinline></video>            </div>
 
             <button @click="dispositivos.activarDesactivarMicro">{{ dispositivos.micro ? 'Silenciar micro' : 'Activar micro' }}</button>
             <button @click="dispositivos.activarDesactivarVideo">{{ dispositivos.camara ? 'Apagar càmera' : 'Encendre càmera' }}</button>
