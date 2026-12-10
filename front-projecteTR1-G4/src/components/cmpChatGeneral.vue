@@ -111,21 +111,75 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+
 .xat {
-    width: 300px;
-    border: 2px solid #6475d9;
-    border-radius: 10px;
+    width: 100%;
     padding: 10px;
+    box-sizing: border-box;
+    border: 2px solid #25213a;
+    border-radius: 4px;
+    background: #fff3e7;
+    color: #25213a;
+    font-family: "Pixelify Sans", sans-serif;
+}
+
+.xat h3 {
+    margin: 0 0 6px;
+    font-size: 20px;
 }
 
 .gent {
-    margin: 0 0 8px;
-    font-size: 12px;
-    color: #888;
+    margin: 0 0 10px;
+    color: #44516a;
 }
 
 .missatges {
     height: 250px;
     overflow-y: auto;
+    padding: 10px;
+    border: 1px solid #25213a;
+    background: #fff;
+}
+
+.missatges p {
+    margin: 0 0 8px;
+    padding: 8px;
+    border: 1px solid #25213a;
+    border-radius: 4px;
+    background: #fff3e7;
+}
+
+.missatges strong {
+    color: #9a6500;
+}
+
+form {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+input {
+    min-width: 0;
+    flex: 1;
+    padding: 8px;
+    border: 2px solid #25213a;
+    border-radius: 4px;
+    font: inherit;
+}
+
+button {
+    padding: 8px 12px;
+    border: 2px solid #25213a;
+    border-radius: 4px;
+    background: #084ac1;
+    color: white;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #063b9a;
 }
 </style>
