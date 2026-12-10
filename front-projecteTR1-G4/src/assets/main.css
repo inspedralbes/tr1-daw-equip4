@@ -1,4 +1,9 @@
 /* Estil pixel-art compartit */
+html,
+body {
+    margin: 0;
+}
+
 :root {
     --pixel-font: "Pixelify Sans", sans-serif;
 
