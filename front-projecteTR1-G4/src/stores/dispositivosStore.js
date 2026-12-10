@@ -7,6 +7,7 @@ export const useDispositivosStore = defineStore('dispositivos', () => {
     const micro = ref(true);
     const stream = ref(null);
     const enTrucada = ref(false);
+    const pantallaCompartida = ref(null);   // la pantalla que alguien comparte en mi aula (o null)
 
     // Apagar cámara y micro
     function apagar() {
@@ -47,7 +48,8 @@ export const useDispositivosStore = defineStore('dispositivos', () => {
     function sortirTrucada() {
         apagar();
         enTrucada.value = false;
+        pantallaCompartida.value = null;
     }
 
-    return { camara, micro, stream, enTrucada, activarDesactivarCamara, activarDesactivarMicro, prepararTrucada, activarDesactivarVideo, sortirTrucada };
+    return { camara, micro, stream, enTrucada, pantallaCompartida, activarDesactivarCamara, activarDesactivarMicro, prepararTrucada, activarDesactivarVideo, sortirTrucada };
 });

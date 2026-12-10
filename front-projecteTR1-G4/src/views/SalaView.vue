@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Swal from 'sweetalert2';
 import { socket } from '@/services/socket';
@@ -8,8 +8,16 @@ import cmpChatGeneral from '@/components/cmpChatGeneral.vue';
 import CmpVideotrucada from '@/components/cmpVideotrucada.vue';
 import cmpUsuarisConnectats from '@/components/cmpUsuarisConnectats.vue';
 import cmpPizarra from '@/components/cmpPizarra.vue';
+import { useDispositivosStore } from '@/stores/dispositivosStore';
 
+const dispositivos = useDispositivosStore();
 const mostrarPizarra = ref(false);
+const veurePantalla = ref(false);   // true: vemos la pantalla compartida en lugar del mapa
+
+// Si dejan de compartir mientras la miro, vuelvo al mapa
+watch(() => dispositivos.pantallaCompartida, (pantalla) => {
+    if (!pantalla) veurePantalla.value = false;
+});
 const route = useRoute();
 const router = useRouter();
 
@@ -38,6 +46,7 @@ function nomAula(codi) {
 function canviAula(nova) {
     aula.value = nova;
     mostrarPizarra.value = false;
+    veurePantalla.value = false;
 
     if (nova) {
         socket.emit('entrar-aula', { aula: nova });
@@ -108,17 +117,25 @@ onBeforeUnmount(() => {
             <CmpVideotrucada :sala="nomSala" :aula="aula" />
             <div>
     <div v-if="aula">
-        <button v-if="!mostrarPizarra" @click="mostrarPizarra = true">
-            Abrir pizarra
-        </button>
+        <!-- En el mapa: botones para abrir la pizarra o la pantalla compartida -->
+        <template v-if="!mostrarPizarra && !veurePantalla">
+            <button @click="mostrarPizarra = true">
+                Abrir pizarra
+            </button>
 
-        <button v-else @click="mostrarPizarra = false">
+            <button v-if="dispositivos.pantallaCompartida" @click="veurePantalla = true">
+                Ver pantalla compartida
+            </button>
+        </template>
+
+        <!-- En la pizarra o la pantalla: volver al mapa -->
+        <button v-else @click="mostrarPizarra = false; veurePantalla = false">
             Volver al mapa
         </button>
     </div>
 
             <cmpPlazaCanvas
-                v-show="!mostrarPizarra"
+                v-show="!mostrarPizarra && !veurePantalla"
                 tipus-mapa="sala"
                 :aules-permeses="aulesPermeses"
                 :aula-propia="aulaPropia"
@@ -132,6 +149,16 @@ onBeforeUnmount(() => {
                 :key="nomSala + ':' + aula"
                 :id-pizarra="nomSala + ':' + aula"
             />
+
+            <!-- La pantalla compartida, del mismo tamaño que el canvas -->
+            <video
+                v-if="veurePantalla"
+                class="pantalla-gran"
+                :srcObject="dispositivos.pantallaCompartida"
+                autoplay
+                playsinline
+                muted
+            ></video>
         </div>
             <cmpChatGeneral :titol="aula ? nomAula(aula) : nomSala" />
             <cmpUsuarisConnectats />
@@ -144,6 +171,15 @@ onBeforeUnmount(() => {
     margin-left: 10px;
     background: #e05555;
     color: white;
+}
+
+.pantalla-gran {
+    display: block;
+    width: 800px;
+    height: 455px;
+    object-fit: contain;
+    background: black;
+    border-radius: 10px;
 }
 
 .contingut {
