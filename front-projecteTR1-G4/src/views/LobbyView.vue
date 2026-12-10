@@ -137,7 +137,6 @@ async function gestionarAccio(accio) {
                 <cmpPizarra v-if="mostrarPizarra" id-pizarra="prova" @tancar="mostrarPizarra = false" />
             </div>
             <div class="columna-dreta">
-                <cmpVideotrucada />
                 <cmpChatGeneral />
                 <cmpUsuarisConnectats />
             </div>
@@ -146,12 +145,10 @@ async function gestionarAccio(accio) {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
-
 main {
     padding: 16px;
-    color: #25213a;
-    font-family: "Pixelify Sans", sans-serif;
+    color: var(--pixel-fosc);
+    font-family: var(--pixel-font);
 }
 
 h1 {
@@ -159,8 +156,7 @@ h1 {
 }
 
 .contingut {
-    display: grid;
-    grid-template-columns: 380px minmax(0, 1fr) 300px;
+    display: flex;
     gap: 16px;
 }
 
@@ -168,7 +164,16 @@ h1 {
     min-width: 0;
 }
 
+.horari {
+    width: 30%;
+}
+
+.mapa {
+    flex: 1;
+}
+
 .columna-dreta {
+    width: 25%;
     display: flex;
     flex-direction: column;
     gap: 12px;

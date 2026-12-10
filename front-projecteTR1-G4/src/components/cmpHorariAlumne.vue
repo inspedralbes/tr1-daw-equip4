@@ -86,24 +86,26 @@ onBeforeUnmount(function () {
 
                     <p v-if="classesDelDia.length === 0" class="sense-classes">Aquest dia no hi ha classes.</p>
 
-                    <table v-else>
-                        <thead>
-                            <tr>
-                                <th>Hora </th>
-                                <th>Aula</th>
-                                <th>Assignatura</th>
-                                <th>Prof.</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="classe in classesDelDia" :key="classe.dia + '-' + classe.horaInici">
-                                <td>{{ classe.horaInici }}"-"{{ classe.horaFi }}</td>
-                                <td>{{ classe.aula }}</td>
-                                <td>{{ classe.assignatura }}</td>
-                                <td>{{ classe.professor }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+                    <div v-else class="taula-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Hora</th>
+                                    <th>Aula</th>
+                                    <th>Assignatura</th>
+                                    <th>Prof.</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="classe in classesDelDia" :key="classe.dia + '-' + classe.horaInici">
+                                    <td>{{ classe.horaInici }} - {{ classe.horaFi }}</td>
+                                    <td>{{ classe.aula }}</td>
+                                    <td>{{ classe.assignatura }}</td>
+                                    <td>{{ classe.professor }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </template>
             </div>
         </template>
@@ -111,15 +113,13 @@ onBeforeUnmount(function () {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
-
 section {
     padding: 18px 20px;
-    background: #fff3e7;
-    border: 2px solid #25213a;
-    border-radius: 4px;
-    color: #25213a;
-    font-family: "Pixelify Sans", sans-serif;
+    background: var(--pixel-fons);
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    color: var(--pixel-fosc);
+    font-family: var(--pixel-font);
 }
 
 h2 {
@@ -129,7 +129,7 @@ h2 {
 
 section > p {
     margin: 0 0 18px;
-    color: #44516a;
+    color: var(--pixel-text-suau);
 }
 
 h3 {
@@ -138,24 +138,37 @@ h3 {
     margin: 20px 0 14px;
 }
 
+.taula-scroll {
+    width: 100%;
+    overflow-x: auto;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: #fff;
+}
+
 table {
     width: 100%;
+    min-width: 380px;
+    table-layout: fixed;
     border-collapse: collapse;
-    overflow: hidden;
-    border: 2px solid #25213a;
-    border-radius: 4px;
     background: #fff;
 }
 
 th,
 td {
     padding: 10px 8px;
-    border: 1px solid #c8cbd8;
+    border: 1px solid var(--pixel-vora);
     text-align: left;
+    overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
+th:nth-child(1), td:nth-child(1) { width: 68px; }
+th:nth-child(2), td:nth-child(2) { width: 58px; }
+th:nth-child(4), td:nth-child(4) { width: 92px; }
+
 th {
-    background: #f3e7da;
+    background: var(--pixel-fons-capcalera);
     font-size: 14px;
 }
 
@@ -168,22 +181,22 @@ th {
 .pestanyes button {
     flex: 1;
     padding: 9px 0;
-    border: 2px solid #25213a;
-    border-radius: 4px;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
     background: #fff;
-    color: #25213a;
+    color: var(--pixel-fosc);
     font-family: inherit;
     font-weight: bold;
     cursor: pointer;
 }
 
 .pestanyes button.avui {
-    border-color: #084ac1;
+    border-color: var(--pixel-blau);
 }
 
 .pestanyes button.actiu {
-    border-color: #25213a;
-    background: #084ac1;
+    border-color: var(--pixel-fosc);
+    background: var(--pixel-blau);
     color: white;
 }
 

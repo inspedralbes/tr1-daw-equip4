@@ -50,17 +50,15 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
-
 .usuaris {
     width: 100%;
     padding: 10px;
     box-sizing: border-box;
-    border: 2px solid #25213a;
-    border-radius: 4px;
-    background: #fff3e7;
-    color: #25213a;
-    font-family: "Pixelify Sans", sans-serif;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: var(--pixel-fons);
+    color: var(--pixel-fosc);
+    font-family: var(--pixel-font);
 }
 
 .usuaris h3 {
@@ -70,8 +68,8 @@ onUnmounted(() => {
 .usuaris p {
     margin: 0 0 8px;
     padding: 8px;
-    border: 1px solid #25213a;
-    border-radius: 4px;
+    border: 1px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
     background: #fff;
 }
 </style>

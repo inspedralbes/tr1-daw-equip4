@@ -1,0 +1,17 @@
+/* Estil pixel-art compartit */
+:root {
+    --pixel-font: "Pixelify Sans", sans-serif;
+
+    /* Colors */
+    --pixel-fosc: #25213a;
+    --pixel-fons: #fff3e7;
+    --pixel-fons-capcalera: #f3e7da;
+    --pixel-blau: #084ac1;
+    --pixel-blau-fosc: #063b9a;
+    --pixel-text-suau: #44516a;
+    --pixel-groc: #9a6500;
+    --pixel-vora: #c8cbd8;
+
+    /* Radi de cantonades */
+    --pixel-radi: 4px;
+}
