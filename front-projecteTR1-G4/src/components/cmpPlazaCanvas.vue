@@ -534,7 +534,16 @@ onBeforeUnmount(function destruirJoc() {
 <style scoped>
 .contenidor-joc {
     position: relative;
-    display: inline-block;
+    display: block;
+    width: 100%;
+}
+
+.contenidor-joc canvas {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    image-rendering: pixelated;
 }
 
 .menu-atajos {

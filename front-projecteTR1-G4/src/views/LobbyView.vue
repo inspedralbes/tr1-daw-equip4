@@ -125,10 +125,11 @@ async function gestionarAccio(accio) {
         <h1>Pixel Plaza</h1>
 
         <div class="contingut">
+            <div class="horari">
+                <cmpHorariAlumne />
+            </div>
 
-            <cmpHorariAlumne />
-
-            <div>
+            <div class="mapa">
                 <button @click="mostrarPizarra = true">Provar pizarra</button>
                 <div v-show="!mostrarPizarra">
                     <cmpPlazaCanvas @accio="gestionarAccio" />
@@ -145,15 +146,31 @@ async function gestionarAccio(accio) {
 </template>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+
+main {
+    padding: 16px;
+    color: #25213a;
+    font-family: "Pixelify Sans", sans-serif;
+}
+
+h1 {
+    margin: 0 0 16px;
+}
+
 .contingut {
-    display: flex;
-    gap: 20px;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: 380px minmax(0, 1fr) 300px;
+    gap: 16px;
+}
+
+.contingut > div {
+    min-width: 0;
 }
 
 .columna-dreta {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
 }
 </style>
