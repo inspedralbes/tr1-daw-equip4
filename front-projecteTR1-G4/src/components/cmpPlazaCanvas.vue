@@ -12,6 +12,7 @@ import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
 const contenidorJoc = ref(null);
+const canvasJoc = ref(null);
 const mostrarMenuAtajos = ref(false);
 const esProfessor = ref(false);
 
@@ -167,11 +168,12 @@ onMounted(function muntarJoc() {
     window.addEventListener("blur", perdreFocus);
 
     jocPhaser = new Phaser.Game({
-        type: Phaser.AUTO,
+        type: Phaser.CANVAS,
         width: 800,
         height: 455,
         pixelArt: true,
         parent: contenidorJoc.value,
+        canvas: canvasJoc.value,
         physics: {
             default: "arcade",
             arcade: {
@@ -503,7 +505,9 @@ onBeforeUnmount(function destruirJoc() {
 
 <template>
     <div class="contenidor-joc">
-        <div ref="contenidorJoc"></div>
+        <div ref="contenidorJoc">
+            <canvas ref="canvasJoc" width="800" height="455"></canvas>
+        </div>
 
         <div v-if="mostrarMenuAtajos" class="menu-atajos">
             <h3>ATAJOS</h3>
@@ -534,7 +538,16 @@ onBeforeUnmount(function destruirJoc() {
 <style scoped>
 .contenidor-joc {
     position: relative;
-    display: inline-block;
+    display: block;
+    width: 100%;
+}
+
+.contenidor-joc canvas {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    image-rendering: pixelated;
 }
 
 .menu-atajos {

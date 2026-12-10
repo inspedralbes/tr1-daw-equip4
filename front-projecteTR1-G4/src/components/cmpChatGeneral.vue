@@ -112,20 +112,72 @@ onUnmounted(() => {
 
 <style scoped>
 .xat {
-    width: 300px;
-    border: 2px solid #6475d9;
-    border-radius: 10px;
+    width: 100%;
     padding: 10px;
+    box-sizing: border-box;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: var(--pixel-fons);
+    color: var(--pixel-fosc);
+    font-family: var(--pixel-font);
+}
+
+.xat h3 {
+    margin: 0 0 6px;
+    font-size: 20px;
 }
 
 .gent {
-    margin: 0 0 8px;
-    font-size: 12px;
-    color: #888;
+    margin: 0 0 10px;
+    color: var(--pixel-text-suau);
 }
 
 .missatges {
     height: 250px;
     overflow-y: auto;
+    padding: 10px;
+    border: 1px solid var(--pixel-fosc);
+    background: #fff;
+}
+
+.missatges p {
+    margin: 0 0 8px;
+    padding: 8px;
+    border: 1px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: var(--pixel-fons);
+}
+
+.missatges strong {
+    color: var(--pixel-groc);
+}
+
+form {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+input {
+    min-width: 0;
+    flex: 1;
+    padding: 8px;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    font: inherit;
+}
+
+button {
+    padding: 8px 12px;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: var(--pixel-blau);
+    color: white;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--pixel-blau-fosc);
 }
 </style>

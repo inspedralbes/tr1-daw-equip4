@@ -1,0 +1,36 @@
+/* Estil pixel-art compartit */
+html,
+body {
+    margin: 0;
+}
+
+:root {
+    --pixel-font: "Pixelify Sans", sans-serif;
+
+    /* Colors */
+    --pixel-fosc: #25213a;
+    --pixel-fons: #fff3e7;
+    --pixel-fons-capcalera: #f3e7da;
+    --pixel-blau: #084ac1;
+    --pixel-blau-fosc: #063b9a;
+    --pixel-text-suau: #44516a;
+    --pixel-groc: #9a6500;
+    --pixel-vora: #c8cbd8;
+
+    /* Radi de cantonades */
+    --pixel-radi: 4px;
+}
+
+/* Fons pixel-art compartit per les vistes */
+.pixel-bg {
+    min-height: 100vh;
+    box-sizing: border-box;
+    color: var(--pixel-fosc);
+    font-family: var(--pixel-font);
+    background-color: #f7efe4;
+    background-image:
+        linear-gradient(rgba(37, 33, 58, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(37, 33, 58, 0.045) 1px, transparent 1px),
+        linear-gradient(135deg, #fff3e7 0%, #e8ecff 100%);
+    background-size: 32px 32px, 32px 32px, 100% 100%;
+}

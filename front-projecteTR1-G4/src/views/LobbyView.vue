@@ -111,11 +111,16 @@ async function gestionarAccio(accio) {
 </script>
 
 <template>
-    <main>
+    <main class="pixel-bg">
         <h1>Pixel Plaza</h1>
         <div class="contingut">
+            <div class="horari">
             <cmpHorariAlumne />
-            <cmpPlazaCanvas @accio="gestionarAccio" />
+            </div>
+
+            <div class="mapa">
+                <cmpPlazaCanvas @accio="gestionarAccio" />
+            </div>
             <div class="columna-dreta">
                 <cmpChatGeneral />
                 <cmpUsuarisConnectats />
@@ -125,15 +130,35 @@ async function gestionarAccio(accio) {
 </template>
 
 <style scoped>
+main {
+    padding: 16px;
+}
+
+h1 {
+    margin: 0 0 16px;
+}
+
 .contingut {
     display: flex;
-    gap: 20px;
-    align-items: flex-start;
+    gap: 16px;
+}
+
+.contingut > div {
+    min-width: 0;
+}
+
+.horari {
+    width: 30%;
+}
+
+.mapa {
+    flex: 1;
 }
 
 .columna-dreta {
+    width: 25%;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 12px;
 }
 </style>
