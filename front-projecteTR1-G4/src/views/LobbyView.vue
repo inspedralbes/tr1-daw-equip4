@@ -121,7 +121,7 @@ async function gestionarAccio(accio) {
 </script>
 
 <template>
-    <main>
+    <main class="pixel-bg">
         <h1>Pixel Plaza</h1>
 
         <div class="contingut">
@@ -147,15 +147,6 @@ async function gestionarAccio(accio) {
 <style scoped>
 main {
     padding: 16px;
-    min-height: 100vh;
-    box-sizing: border-box;
-    color: var(--pixel-fosc);
-    font-family: var(--pixel-font);
-    background-image:
-        linear-gradient(rgba(37, 33, 58, 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(37, 33, 58, 0.045) 1px, transparent 1px),
-        linear-gradient(135deg, #fff3e7 0%, #e8ecff 100%);
-    background-size: 32px 32px, 32px 32px, 100% 100%;
 }
 
 h1 {
