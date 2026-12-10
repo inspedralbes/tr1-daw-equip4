@@ -27,9 +27,11 @@ const esCapDeSetmana = avui === 0 || avui === 6;
 const diaSeleccionat = ref(esCapDeSetmana ? null : avui);
 
 // Només les classes del dia triat
-const classesDelDia = computed(() =>
-    classes.value.filter(classe => classe.dia === diaSeleccionat.value)
-);
+const classesDelDia = computed(function () {
+    return classes.value.filter(function (classe) {
+        return classe.dia === diaSeleccionat.value;
+    });
+});
 
 function rebreHorari(resposta) {
     if (!resposta.correcte) {
@@ -44,12 +46,12 @@ function rebreHorari(resposta) {
     missatge.value = classes.value.length ? '' : 'No hi ha classes planificades.';
 }
 
-onMounted(() => {
+onMounted(function () {
     socket.on('resultat-horari', rebreHorari);
     socket.emit('demanar-horari-alumne');
 });
 
-onBeforeUnmount(() => {
+onBeforeUnmount(function () {
     socket.off('resultat-horari', rebreHorari);
 });
 </script>
@@ -75,97 +77,117 @@ onBeforeUnmount(() => {
                 </button>
             </div>
 
-            <!-- Cap de setmana (i encara no s'ha triat cap dia) -->
-            <p v-if="diaSeleccionat === null" class="sense-classes">Avui no hi ha classes.</p>
+            <div class="contingut-dia">
+                <!-- Cap de setmana (i encara no s'ha triat cap dia) -->
+                <p v-if="diaSeleccionat === null" class="sense-classes">Avui no hi ha classes.</p>
 
-            <template v-else>
-                <h3>{{ dies[diaSeleccionat] }}<span v-if="diaSeleccionat === avui"> (avui)</span></h3>
+                <template v-else>
+                    <h3>{{ dies[diaSeleccionat] }}<span v-if="diaSeleccionat === avui"> (avui)</span></h3>
 
-                <p v-if="classesDelDia.length === 0" class="sense-classes">Aquest dia no hi ha classes.</p>
+                    <p v-if="classesDelDia.length === 0" class="sense-classes">Aquest dia no hi ha classes.</p>
 
-                <table v-else>
-                    <thead>
-                        <tr>
-                            <th>Hora d’inici</th>
-                            <th>Hora de fi</th>
-                            <th>Aula</th>
-                            <th>Assignatura</th>
-                            <th>Professor</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="classe in classesDelDia" :key="`${classe.dia}-${classe.horaInici}`">
-                            <td>{{ classe.horaInici }}</td>
-                            <td>{{ classe.horaFi }}</td>
-                            <td>{{ classe.aula }}</td>
-                            <td>{{ classe.assignatura }}</td>
-                            <td>{{ classe.professor }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </template>
+                    <table v-else>
+                        <thead>
+                            <tr>
+                                <th>Hora </th>
+                                <th>Aula</th>
+                                <th>Assignatura</th>
+                                <th>Prof.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="classe in classesDelDia" :key="classe.dia + '-' + classe.horaInici">
+                                <td>{{ classe.horaInici }}"-"{{ classe.horaFi }}</td>
+                                <td>{{ classe.aula }}</td>
+                                <td>{{ classe.assignatura }}</td>
+                                <td>{{ classe.professor }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </template>
+            </div>
         </template>
     </section>
 </template>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&display=swap');
+
 section {
-    padding: 12px;
-    background: #fff;
-    border: 1px solid #ccc;
+    padding: 18px 20px;
+    background: #fff3e7;
+    border: 2px solid #25213a;
     border-radius: 4px;
+    color: #25213a;
+    font-family: "Pixelify Sans", sans-serif;
 }
 
 h2 {
-    margin-top: 0;
+    margin: 0 0 4px;
+    font-size: 22px;
+}
+
+section > p {
+    margin: 0 0 18px;
+    color: #44516a;
 }
 
 h3 {
-    margin: 10px 0;
+    display: flex;
+    justify-content: space-between;
+    margin: 20px 0 14px;
 }
 
 table {
     width: 100%;
     border-collapse: collapse;
+    overflow: hidden;
+    border: 2px solid #25213a;
+    border-radius: 4px;
+    background: #fff;
 }
 
 th,
 td {
-    padding: 8px;
-    border: 1px solid #ccc;
+    padding: 10px 8px;
+    border: 1px solid #c8cbd8;
     text-align: left;
 }
 
 th {
-    background: #f2f2f2;
+    background: #f3e7da;
+    font-size: 14px;
 }
 
-/* PESTANYES */
 .pestanyes {
     display: flex;
-    gap: 6px;
+    gap: 7px;
+    margin: 18px 0;
 }
 
 .pestanyes button {
     flex: 1;
-    padding: 6px 0;
-    border: 1px solid #ccc;
+    padding: 9px 0;
+    border: 2px solid #25213a;
     border-radius: 4px;
-    background: #f7f7f7;
+    background: #fff;
+    color: #25213a;
+    font-family: inherit;
+    font-weight: bold;
     cursor: pointer;
 }
 
 .pestanyes button.avui {
-    border-color: #6475d9;
-    font-weight: bold;
+    border-color: #084ac1;
 }
 
 .pestanyes button.actiu {
-    background: #6475d9;
+    border-color: #25213a;
+    background: #084ac1;
     color: white;
 }
 
-.sense-classes {
-    color: #888;
+.contingut-dia {
+    min-height: 280px;
 }
 </style>
