@@ -172,37 +172,80 @@ onUnmounted(() => {
 
 <template>
     <div class="trucada">
-        <p v-if="!dispositivos.enTrucada">Entra en una aula per parlar per vídeo</p>
+        <p v-if="!dispositivos.enTrucada" class="avis">Entra en una aula per parlar per vídeo</p>
 
         <div v-else>
             <div class="videos">
                 <video :srcObject="dispositivos.stream" autoplay playsinline muted></video>
-<video v-for="v in videos" v-show="v.id !== compartintId" :key="v.id" :srcObject="v.remoteStream" autoplay playsinline></video>            </div>
+                <video v-for="v in videos" v-show="v.id !== compartintId" :key="v.id" :srcObject="v.remoteStream" autoplay playsinline></video>
+            </div>
 
-            <button @click="dispositivos.activarDesactivarMicro">{{ dispositivos.micro ? 'Silenciar micro' : 'Activar micro' }}</button>
-            <button @click="dispositivos.activarDesactivarVideo">{{ dispositivos.camara ? 'Apagar càmera' : 'Encendre càmera' }}</button>
-            <button @click="compartint ? deixarDeCompartir() : compartirPantalla()">
-                {{ compartint ? 'Deixar de compartir' : 'Compartir pantalla' }}
-            </button>
-            <button @click="sortir">Sortir de la trucada</button>
+            <div class="controls">
+                <button :class="{ apagat: !dispositivos.micro }" @click="dispositivos.activarDesactivarMicro">
+                    {{ dispositivos.micro ? 'Silenciar micro' : 'Activar micro' }}
+                </button>
+                <button :class="{ apagat: !dispositivos.camara }" @click="dispositivos.activarDesactivarVideo">
+                    {{ dispositivos.camara ? 'Apagar càmera' : 'Encendre càmera' }}
+                </button>
+                <button :class="{ apagat: compartint }" @click="compartint ? deixarDeCompartir() : compartirPantalla()">
+                    {{ compartint ? 'Deixar de compartir' : 'Compartir pantalla' }}
+                </button>
+                <button class="sortir" @click="sortir">Sortir de la trucada</button>
+            </div>
         </div>
     </div>
 </template>
 
 <style scoped>
+.avis {
+    color: var(--pixel-text-suau);
+}
+
 .videos {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 }
 
+/* Dos vídeos por fila */
 video {
-    width: 200px;
-    border: 2px solid #6475d9;
-    border-radius: 10px;
+    width: calc(50% - 4px);
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
     background: black;
 }
-.pantalla {
-    border-color: #2fb36b;   /* verde: es mi pantalla compartida */
+
+/* Botones en dos columnas */
+.controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+/* Mismo estilo que los botones de SalaView */
+button {
+    padding: 8px 10px;
+    border: 2px solid var(--pixel-fosc);
+    border-radius: var(--pixel-radi);
+    background: var(--pixel-blau);
+    color: white;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: var(--pixel-blau-fosc);
+}
+
+/* Micro o cámara apagados, o compartiendo pantalla */
+.apagat {
+    background: var(--pixel-groc);
+}
+
+/* Salir ocupa toda la fila y va en rojo */
+.sortir {
+    grid-column: span 2;
+    background: #e05555;
 }
 </style>
