@@ -9,6 +9,12 @@ funcionen els controls, la física Arcade i les animacions direccionals.
   carrega els recursos i actualitza l'escena.
 - `front-projecteTR1-G4/src/phaser/Personatge.js`: representa el personatge,
   registra les animacions i llegeix els controls.
+- `front-projecteTR1-G4/src/phaser/configMapes.js`: configuració dels mapes i
+  textura de cada avatar.
+- `front-projecteTR1-G4/src/phaser/jugadors.js`: moure els altres jugadors i
+  col·locar el nom a sobre del cap.
+- `front-projecteTR1-G4/src/phaser/aules.js`: detectar a quina aula és el
+  personatge i bloquejar les aules no permeses.
 
 ## Flux de comunicació entre Vue, Phaser i Personatge
 
@@ -178,7 +184,7 @@ En `create`, l'escena construeix les capes del mapa i ajusta la càmera. Despré
 crea el jugador:
 
 ```js
-this.personatge = new Personatge(this, 200, 150, "chicoClaro");
+this.personatge = new Personatge(this, 200, 150, "chicoClaro", 3);
 ```
 
 El constructor de `Personatge` crea un sprite amb cos de física Arcade, aplica
@@ -345,18 +351,16 @@ atura el cicle de caminar; i `setFrame(...)` mostra el fotograma quiet
 corresponent a `direccioActual`. Aquestes tres crides actuen sobre el mateix
 sprite que es va crear al constructor.
 
-## 8. Què encara no està implementat
+## 8. Col·lisions i zones
 
-La configuració d'Arcade Physics i el cos del jugador ja existeixen, però
-aquesta part encara no:
+Aquesta part ja està implementada:
 
-- Ajustar la hitbox als peus del personatge.
-- Fer que la capa `Paredes` bloquegi el moviment.
-- Crear zones de proximitat i comunicar-les a Vue.
-
-El cos físic manté, per tant, la mida per defecte del sprite escalat. Aquests
-punts es poden afegir en una etapa posterior sense canviar el sistema de
-controls i animacions.
+- Les parets i els mobles del mapa bloquegen el moviment (capa `Colisiones` a la
+  sala i capa `Paredes` al lobby).
+- Les zones de les aules (objectes `trigger` del mapa) avisen Vue quan l'usuari
+  entra o surt d'una aula, amb l'esdeveniment `canvi-aula`.
+- Si l'usuari intenta entrar a una aula que no és seva, torna a l'última posició
+  permesa i surt un avís.
 
 ## 9. Verificació
 

@@ -1,108 +1,82 @@
 # Pixel Plaza — Documentació tècnica
 
-## 1. Objectius del projecte
+## 1. Què fa el projecte
 
-Pixel Plaza és una aplicació web multijugador que recrea un institut virtual en 2D. Els usuaris poden entrar amb un avatar, moure's pel mapa, accedir a sales, comunicar-se mitjançant xat privat i fer videotrucades.
+És un institut virtual en 2D on els usuaris es mouen pel mapa i, quan entren a una aula, poden parlar per videotrucada, xatejar i fer servir la pissarra.
 
-## 2. Arquitectura bàsica
+## 2. Com està fet
 
-### Tecnologies utilitzades
+- **Vue 3:** les pantalles.
+- **Pinia:** guarda l'estat de la càmera i el micro, i les claus del xat.
+- **Phaser 3:** el mapa i el moviment dels personatges.
+- **Node.js + Socket.IO:** el servidor i els missatges en temps real.
+- **WebRTC (Simple-Peer):** el vídeo i l'àudio.
+- **MySQL:** usuaris, grups i horaris.
+- **Docker:** per aixecar-ho tot.
 
-- **Vue 3:** interfície de l'aplicació.
-- **Pinia:** gestió de l'estat.
-- **Phaser 3:** mapa 2D i moviment dels personatges.
-- **Node.js:** servidor.
-- **Socket.IO:** comunicació en temps real.
-- **WebRTC i Simple-Peer:** videotrucades.
-- **Docker i Docker Compose:** desplegament.
+Vue i el servidor es parlen amb Socket.IO. El vídeo no passa pel servidor: va directament d'un navegador a l'altre amb WebRTC. El servidor només ajuda a connectar-los.
 
-### Interrelació entre components
+### Carpetes
 
-Vue gestiona la interfície i es comunica amb Node.js mitjançant Socket.IO. Phaser mostra el mapa i permet moure els avatars. WebRTC gestiona l'àudio i el vídeo directament entre els navegadors.
+```
+backend/src/managers/    Lògica (usuaris, login, grups, horaris)
+backend/src/sockets/     Missatges de Socket.IO
+front-projecteTR1-G4/src/
+  components/            Canvas, xat, videotrucada, pissarra...
+  views/                 Login, lobby i sala
+  phaser/                Personatge, mapes, jugadors i aules
+  services/              Socket i xifrat del xat
+  stores/                Stores de Pinia
+  assets/main.css        Colors i lletra comuns
+docker/                  Docker Compose i base de dades
+doc/                     Documentació
+```
 
-**Diagrama del sistema:** `docs/diagrama-sistema/`
+A `doc/` també hi ha el diagrama del sistema, el flux de l'usuari i els wireframes.
 
-**Flux d'usuari:** `docs/flux-usuari/`
-
-**Wireframes:** `docs/wireframes/`
-
-## 3. Entorn de desenvolupament
-
-### Repositori
-
-GitHub: `inspedralbes/tr1-daw-equip4`
-
-Carpeta arrel: `tr1-daw-equip4`
-
-Per descarregar el projecte:
+## 3. Arrencar-lo en local
 
 ```bash
 git clone https://github.com/inspedralbes/tr1-daw-equip4.git
 cd tr1-daw-equip4
+
+cd docker
+docker compose up -d mysql
+
+cd ../backend
+npm install
+npm run dev        # port 3000
+
+cd ../front-projecteTR1-G4
+npm install
+npm run dev        # port 5173
 ```
 
-Per iniciar el desenvolupament:
-
-1. Instal·lar les dependències del frontend i del backend amb `npm install`.
-2. Iniciar cada part del projecte amb les ordres definides als seus respectius `package.json`.
-
-## 4. Desplegament en producció
-
-El projecte utilitza Docker Compose per aixecar el frontend, el backend, MySQL i Adminer.
-
-Ordres principals:
+## 4. Desplegament
 
 ```bash
 cp docker/.env.example docker/.env
 docker compose --env-file docker/.env -f docker/docker-compose.yml up --build -d
-docker compose --env-file docker/.env -f docker/docker-compose.yml ps
 ```
 
-La base de dades s'inicialitza amb les dades de `docker/mysql/init.sql` quan es crea
-el volum per primera vegada. Adminer està disponible a
-http://localhost:8081. Per connectar-hi, fes servir `mysql` com a servidor i les
-credencials `MYSQL_USER` i `MYSQL_PASSWORD` de `docker/.env`.
+Abans de desplegar, cal canviar al `docker/.env` les contrasenyes de MySQL, el `CODI_PROFE` (codi per registrar-se com a professor) i les dades de Google si es fa servir.
 
-Les contrasenyes de l'exemple són només per a desenvolupament; canvia-les abans
-d'utilitzar aquesta configuració en producció.
+La base de dades es crea amb `docker/mysql/init.sql` la primera vegada.
 
-Per aturar els serveis:
+Per veure la base de dades amb Adminer (http://localhost:8081):
+
+```bash
+docker compose --env-file docker/.env -f docker/docker-compose.yml --profile dev up -d
+```
+
+Per aturar-ho:
 
 ```bash
 docker compose --env-file docker/.env -f docker/docker-compose.yml down
 ```
 
-`docker compose down` conserva les dades. Per esborrar també la base de dades i
-reinicialitzar-la en el següent inici, executa:
+Amb `down -v` també s'esborra la base de dades.
 
-```bash
-docker compose --env-file docker/.env -f docker/docker-compose.yml down -v
-```
+## 5. Comunicació
 
-## 5. API i comunicació amb el backend
-
-La comunicació principal es farà mitjançant Socket.IO.
-
-Els esdeveniments previstos inclouen:
-
-| Esdeveniment | Funció |
-|---|---|
-| `registrar-usuari` | Registrar un usuari |
-| `crear-sala` | Crear una sala |
-| `unir-sala` | Entrar en una sala |
-| `sortir-sala` | Sortir d'una sala |
-| `webrtc:signal` | Intercanviar informació per iniciar la videotrucada |
-| `enviar-missatge-privat` | Enviar un missatge privat |
-| `xat-privat-esborrar` | Esborrar la conversa |
-
-**Nota:** aquests esdeveniments són la proposta de comunicació del projecte. Caldrà actualitzar aquesta documentació quan estiguin implementats.
-
-Actualment, no es documenten rutes HTTP ni codis d'estat perquè encara no s'han definit els endpoints REST.
-
-
-## 6. Altres elements
-
-- **Gestió del projecte:** Taiga.
-- **Videotrucades:** comunicació mitjançant WebRTC.
-- **Xat privat:** missatges temporals entre usuaris d'una mateixa sala.
-- **Estat del projecte:** en desenvolupament.
+Tot va per Socket.IO. Els missatges estan explicats a `protocol-comunicacio.md`.
