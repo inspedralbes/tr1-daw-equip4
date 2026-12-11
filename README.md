@@ -53,7 +53,7 @@ Després obrir http://localhost:5173
 
 - **Taiga:** https://tree.taiga.io/project/a25juadiadua-projecte-tr01-g4/timeline
 - **Penpot:** https://design.penpot.app/?screen=viewer&file-id=7d3e61e0-34c6-81f6-8008-fe656b8ea722&page-id=7d3e61e0-34c6-81f6-8008-fe656b8ea723&section=interactions&index=0&share-id=7cf0c611-6a89-4da4-b640-5cc7ae03c675
-- **Producció:** PENDENT_POSAR_URL
+- **Producció:** https://plaza.daw.inspedralbes.cat/
 
 ## Estat
 
