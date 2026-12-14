@@ -65,10 +65,12 @@ async function triarOpcio(titol, opcions) {
             });
 
             actualizarSeleccion();
-            document.addEventListener('keydown', mover);
+            // En fase de captura: SweetAlert2 para la propagación de las teclas
+            // dentro del popup (stopKeydownPropagation) y si no, no llegarían aquí
+            document.addEventListener('keydown', mover, true);
         },
         willClose: () => {
-            document.removeEventListener('keydown', mover);
+            document.removeEventListener('keydown', mover, true);
         },
         preConfirm: () => seleccion
     });
