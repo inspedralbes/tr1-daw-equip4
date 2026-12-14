@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Phaser from "phaser";
 import { configuracionsMapes } from "../phaser/configMapes.js";
 import {
@@ -7,7 +7,8 @@ import {
     moureAltreJugador,
     colocarEtiqueta
 } from "../phaser/jugadors.js";
-import { comprovarAula } from "../phaser/aules.js";
+import { comprovarAula, posicioLliure } from "../phaser/aules.js";
+import { crearCartells, actualitzarCartells } from "../phaser/cartellsAula.js";
 import { socket } from "@/services/socket";
 import Swal from "sweetalert2";
 
@@ -38,6 +39,10 @@ const propietats = defineProps({
     aulaPropia: {
         type: String,
         default: null
+    },
+    nomsAules: {
+        type: Object,
+        default: () => ({})
     }
 });
 
@@ -47,9 +52,67 @@ if (!configuracioMapa) {
     throw new Error("El tipus de mapa indicat no és vàlid: " + propietats.tipusMapa);
 }
 
+// ¿El elemento es un campo donde se escribe (chat, formularios...)?
+function esCampText(element) {
+    if (!element) return false;
+
+    return element.tagName === "INPUT" ||
+        element.tagName === "TEXTAREA" ||
+        element.tagName === "SELECT" ||
+        element.isContentEditable;
+}
+
+// Activa o desactiva el teclado de Phaser (mientras se escribe en el chat,
+// las teclas no deben mover el avatar ni ser capturadas por el juego)
+function activarTecladoJoc(actiu) {
+    const teclat = escenaActual?.input?.keyboard;
+    if (!teclat) return;
+
+    teclat.enabled = actiu;
+
+    if (actiu) {
+        teclat.enableGlobalCapture();
+    } else {
+        teclat.disableGlobalCapture();
+    }
+
+    teclat.resetKeys();
+}
+
+function focusEntrat(event) {
+    if (esCampText(event.target)) activarTecladoJoc(false);
+}
+
+function focusSortit(event) {
+    // Si el foco pasa a otro campo de texto, el teclado sigue desactivado
+    if (esCampText(event.target) && !esCampText(event.relatedTarget)) {
+        activarTecladoJoc(true);
+    }
+}
+
+// Phaser cancela el mousedown del canvas y el input no pierde el foco:
+// al clicar en el mapa lo quitamos nosotros
+function clicCanvas() {
+    if (esCampText(document.activeElement)) {
+        document.activeElement.blur();
+    }
+}
+
+// Al volver a la ventana (p. ej. después de un aviso), ninguna tecla
+// se queda "pegada"
+function recuperarFocus() {
+    escenaActual?.input?.keyboard?.resetKeys();
+}
+
 // Mostrar el menú al mantener Shift
 function teclaPulsada(event) {
     const element = event.target;
+
+    // Esc quita el cursor del chat para volver a moverse
+    if (event.key === "Escape" && esCampText(element)) {
+        element.blur();
+        return;
+    }
 
     if (
         event.key === "Shift" &&
@@ -72,6 +135,7 @@ function teclaSoltada(event) {
 
 function perdreFocus() {
     mostrarMenuAtajos.value = false;
+    escenaActual?.input?.keyboard?.resetKeys();
 }
 
 function usarAtajo(event) {
@@ -127,8 +191,8 @@ function teletransportarAula(destino) {
         return;
     }
 
-    const x = zona.x + zona.width / 2;
-    const y = zona.y + zona.height / 2;
+    // El centro de algunas zonas cae dentro de una mesa: buscamos un punto libre
+    const { x, y } = posicioLliure(escenaActual, zona);
 
     socket.emit("teletransportar", {
         destino: destino,
@@ -166,6 +230,10 @@ onMounted(function muntarJoc() {
     window.addEventListener("keydown", teclaPulsada);
     window.addEventListener("keyup", teclaSoltada);
     window.addEventListener("blur", perdreFocus);
+    window.addEventListener("focus", recuperarFocus);
+    document.addEventListener("focusin", focusEntrat);
+    document.addEventListener("focusout", focusSortit);
+    canvasJoc.value.addEventListener("pointerdown", clicCanvas);
 
     jocPhaser = new Phaser.Game({
         type: Phaser.CANVAS,
@@ -220,6 +288,9 @@ onMounted(function muntarJoc() {
             create: function crearEscena() {
                 escenaActual = this;
 
+                // Si ya se estaba escribiendo en el chat, el juego empieza sin teclado
+                if (esCampText(document.activeElement)) activarTecladoJoc(false);
+
                 const mapaSala = this.make.tilemap({ key: "mapaSala" });
 
                 const tilesetSala = mapaSala.addTilesetImage(
@@ -270,6 +341,7 @@ onMounted(function muntarJoc() {
                     });
 
                     this.capaParedes = grupColisions;
+                    this.obstaclesColisio = objectesColisio;
                 }
 
                 const zoomMapa = Math.min(
@@ -322,6 +394,10 @@ onMounted(function muntarJoc() {
                         x: puntSpawn.x,
                         y: puntSpawn.y
                     };
+
+                    // Carteles con el nombre real del grupo de cada aula
+                    crearCartells(this, mapaSala, configuracioMapa.capaColisions);
+                    actualitzarCartells(this, propietats.nomsAules, propietats.aulaPropia);
 
                     this.ultimaPosicioPermesa = { ...this.posicioInicial };
                     this.ultimAvisAula = -Infinity;
@@ -488,10 +564,23 @@ onMounted(function muntarJoc() {
     });
 });
 
+// Cuando llega info-sala (o cambia), actualizamos los carteles de las aulas
+watch(
+    () => [propietats.nomsAules, propietats.aulaPropia],
+    function () {
+        actualitzarCartells(escenaActual, propietats.nomsAules, propietats.aulaPropia);
+    },
+    { deep: true }
+);
+
 onBeforeUnmount(function destruirJoc() {
     window.removeEventListener("keydown", teclaPulsada);
     window.removeEventListener("keyup", teclaSoltada);
     window.removeEventListener("blur", perdreFocus);
+    window.removeEventListener("focus", recuperarFocus);
+    document.removeEventListener("focusin", focusEntrat);
+    document.removeEventListener("focusout", focusSortit);
+    canvasJoc.value?.removeEventListener("pointerdown", clicCanvas);
 
     socket.off("llista-usuaris");
     socket.off("usuari-mogut");

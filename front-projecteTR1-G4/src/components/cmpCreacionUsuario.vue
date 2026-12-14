@@ -272,7 +272,11 @@ onBeforeUnmount(() => {
 
                     <select id="grup" v-model="grupo">
                         <option value="" disabled>Selecciona un grup</option>
-                        <option v-for="g in grupos" :key="g" :value="g">{{ g }}</option>
+                        <option
+                            v-for="g in grupos"
+                            :key="g.codi ?? g"
+                            :value="g.codi ?? g"
+                        >{{ g.nom ?? g }}</option>
                     </select>
 
                 </div>

@@ -32,3 +32,54 @@ export function comprovarAula(escena, aulesPermeses, emit) {
         emit("canvi-aula", aula);
     }
 }
+
+
+// ¿El cuerpo del personaje, con el sprite en (x, y), toca algún obstáculo?
+function xocaAmbObstacle(escena, x, y) {
+    const sprite = escena.personatge.sprite;
+    const cos = sprite.body;
+
+    // El cuerpo físico está desplazado respecto al centro del sprite (a los pies)
+    const centreX = x + (cos.center.x - sprite.x);
+    const centreY = y + (cos.center.y - sprite.y);
+    const marge = 2;
+
+    const esquerra = centreX - cos.width / 2 - marge;
+    const dalt = centreY - cos.height / 2 - marge;
+    const amplada = cos.width + marge * 2;
+    const alcada = cos.height + marge * 2;
+
+    return (escena.obstaclesColisio || []).some(function (o) {
+        return esquerra < o.x + o.width && esquerra + amplada > o.x &&
+               dalt < o.y + o.height && dalt + alcada > o.y;
+    });
+}
+
+// Busca el punto libre más cercano al centro de la zona (en espiral),
+// para no teletransportar al personaje dentro de una mesa o una pared.
+export function posicioLliure(escena, zona) {
+    const centreX = zona.x + zona.width / 2;
+    const centreY = zona.y + zona.height / 2;
+    const pas = 12;
+
+    for (let anell = 0; anell <= 25; anell++) {
+        for (let dx = -anell; dx <= anell; dx++) {
+            for (let dy = -anell; dy <= anell; dy++) {
+                // Solo el borde del anillo (el interior ya se ha probado)
+                if (Math.max(Math.abs(dx), Math.abs(dy)) !== anell) continue;
+
+                const x = centreX + dx * pas;
+                const y = centreY + dy * pas;
+
+                const dinsZona = x >= zona.x && x <= zona.x + zona.width &&
+                                 y >= zona.y && y <= zona.y + zona.height;
+
+                if (dinsZona && !xocaAmbObstacle(escena, x, y)) {
+                    return { x: x, y: y };
+                }
+            }
+        }
+    }
+
+    return { x: centreX, y: centreY };
+}

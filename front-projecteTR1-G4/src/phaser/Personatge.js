@@ -27,6 +27,12 @@ export function Personatge(escena, posicioHoritzontal, posicioVertical, textura,
     // Les fletxes no fan scroll a la pàgina
     escena.input.keyboard.addCapture('UP,DOWN,LEFT,RIGHT');
 
+    // addCapture vuelve a activar la captura: si se está escribiendo en el
+    // chat, la quitamos para que las flechas funcionen dentro del input
+    if (!escena.input.keyboard.enabled) {
+        escena.input.keyboard.disableGlobalCapture();
+    }
+
     this.direccioActual = "avall";
     this.velocitat = 260;
     this.fotogramesAturats = {

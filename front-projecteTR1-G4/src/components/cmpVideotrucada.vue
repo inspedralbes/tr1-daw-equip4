@@ -2,6 +2,7 @@
 import { ref, shallowRef, watch, onUnmounted } from 'vue';
 import SimplePeer from 'simple-peer/simplepeer.min.js';
 import { socket } from '@/services/socket';
+import Swal from 'sweetalert2';
 import { useDispositivosStore } from '@/stores/dispositivosStore';
 
 // La sala y el aula donde estoy (los pasa SalaView)
@@ -49,12 +50,25 @@ function treureUsuari(id) {
     videos.value = videos.value.filter(v => v.id !== id);
 }
 
+// Aviso que no bloquea la página (alert() la congela y deja teclas pegadas)
+function avisar(missatge) {
+    Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'warning',
+        title: missatge,
+        showConfirmButton: false,
+        timer: 4000,
+        timerProgressBar: true
+    });
+}
+
 // Entrar en la llamada del aula
 async function entrar(aula) {
     try {
         await dispositivos.prepararTrucada();
     } catch (error) {
-        alert('No se ha encontrado cámara o micrófono.');
+        avisar('No se ha encontrado cámara o micrófono.');
         return;
     }
     socket.emit('unir-trucada', props.sala + '-' + aula);
@@ -100,7 +114,7 @@ function onPantallaCompartida(id) {
 async function compartirPantalla() {
     // Solo puede compartir una persona a la vez
     if (compartintId.value && compartintId.value !== socket.id) {
-        alert('Ja hi ha algú compartint la pantalla.');
+        avisar('Ja hi ha algú compartint la pantalla.');
         return;
     }
 
