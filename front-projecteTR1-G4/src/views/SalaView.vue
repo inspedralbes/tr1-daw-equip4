@@ -141,6 +141,7 @@ onBeforeUnmount(() => {
                     tipus-mapa="sala"
                     :aules-permeses="aulesPermeses"
                     :aula-propia="aulaPropia"
+                    :noms-aules="nomsAules"
                     @canvi-aula="canviAula"
                     @aula-denegada="avisAulaDenegada"
                     @tornar-lobby="atajoTornarLobby"
